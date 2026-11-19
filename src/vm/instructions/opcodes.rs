@@ -1,5 +1,6 @@
 pub const TRAP: u8 = 0;
 pub const FALLTHROUGH: u8 = 1;
+pub const UNLIKELY: u8 = 2;
 pub const ECALLI: u8 = 10;
 pub const LOAD_IMM_64: u8 = 20;
 pub const STORE_IMM_U8: u8 = 30;
@@ -36,17 +37,16 @@ pub const BRANCH_LE_S_IMM: u8 = 88;
 pub const BRANCH_GE_S_IMM: u8 = 89;
 pub const BRANCH_GT_S_IMM: u8 = 90;
 pub const MOVE_REG: u8 = 100;
-pub const SBRK: u8 = 101;
-pub const COUNT_SET_BITS_64: u8 = 102;
-pub const COUNT_SET_BITS_32: u8 = 103;
-pub const LEADING_ZERO_BITS_64: u8 = 104;
-pub const LEADING_ZERO_BITS_32: u8 = 105;
-pub const TRAILING_ZERO_BITS_64: u8 = 106;
-pub const TRAILING_ZERO_BITS_32: u8 = 107;
-pub const SIGN_EXTEND_8: u8 = 108;
-pub const SIGN_EXTEND_16: u8 = 109;
-pub const ZERO_EXTEND_16: u8 = 110;
-pub const REVERSE_BYTES: u8 = 111;
+pub const COUNT_SET_BITS_64: u8 = 101;
+pub const COUNT_SET_BITS_32: u8 = 102;
+pub const LEADING_ZERO_BITS_64: u8 = 103;
+pub const LEADING_ZERO_BITS_32: u8 = 104;
+pub const TRAILING_ZERO_BITS_64: u8 = 105;
+pub const TRAILING_ZERO_BITS_32: u8 = 106;
+pub const SIGN_EXTEND_8: u8 = 107;
+pub const SIGN_EXTEND_16: u8 = 108;
+pub const ZERO_EXTEND_16: u8 = 109;
+pub const REVERSE_BYTES: u8 = 110;
 pub const STORE_IND_U8: u8 = 120;
 pub const STORE_IND_U16: u8 = 121;
 pub const STORE_IND_U32: u8 = 122;
@@ -142,7 +142,7 @@ pub const UNKNOWN: &str = "UNKNOWN";
 pub const OPCODE_NAMES: [&str; 256] = [
     "TRAP",                 // 0
     "FALLTHROUGH",          // 1
-    UNKNOWN,              // 2
+    "UNLIKELY",             // 2
     UNKNOWN,              // 3
     UNKNOWN,              // 4
     UNKNOWN,              // 5
@@ -241,17 +241,17 @@ pub const OPCODE_NAMES: [&str; 256] = [
     UNKNOWN,              // 98
     UNKNOWN,              // 99
     "MOVE_REG",             // 100
-    "SBRK",                 // 101
-    "COUNT_SET_BITS_64",    // 102
-    "COUNT_SET_BITS_32",    // 103
-    "LEADING_ZERO_BITS_64", // 104
-    "LEADING_ZERO_BITS_32", // 105
-    "TRAILING_ZERO_BITS_64", // 106
-    "TRAILING_ZERO_BITS_32", // 107
-    "SIGN_EXTEND_8",        // 108
-    "SIGN_EXTEND_16",       // 109
-    "ZERO_EXTEND_16",       // 110
-    "REVERSE_BYTES",        // 111
+    "COUNT_SET_BITS_64",    // 101
+    "COUNT_SET_BITS_32",    // 102
+    "LEADING_ZERO_BITS_64", // 103
+    "LEADING_ZERO_BITS_32", // 104
+    "TRAILING_ZERO_BITS_64", // 105
+    "TRAILING_ZERO_BITS_32", // 106
+    "SIGN_EXTEND_8",        // 107
+    "SIGN_EXTEND_16",       // 108
+    "ZERO_EXTEND_16",       // 109
+    "REVERSE_BYTES",        // 110
+    UNKNOWN,              // 111
     UNKNOWN,              // 112
     UNKNOWN,              // 113
     UNKNOWN,              // 114

@@ -30,8 +30,6 @@ pub enum MemoryError {
 pub struct Memory {
     mmap: MmapMut,
     access: Vec<u64>,
-    pub current_heap_pointer: usize,
-    pub max_heap_pointer: usize,
 }
 
 impl Default for Memory {
@@ -53,8 +51,6 @@ impl Memory {
         let memory = Memory {
             mmap,
             access: vec![0; access_entries],
-            current_heap_pointer: MIN_ADDR,
-            max_heap_pointer: MEMORY_SIZE,
         };
         MemoryBuilder { memory }
     }
@@ -68,8 +64,6 @@ impl Memory {
         Memory {
             mmap,
             access: vec![u64::MAX; access_entries], // read and write are allowed
-            current_heap_pointer: 0,
-            max_heap_pointer: num_pages * PAGE_SIZE,
         }
     }
 
@@ -168,12 +162,6 @@ impl MemoryBuilder {
     #[inline(always)]
     pub fn set_access(&mut self, addr: usize, len: usize, permission: Permission) {
         self.memory.set_access(addr, len, permission);
-    }
-
-    #[inline]
-    pub fn set_heap_bounds(&mut self, current: usize, max: usize) {
-        self.memory.current_heap_pointer = current;
-        self.memory.max_heap_pointer = max;
     }
 
     #[inline(always)]

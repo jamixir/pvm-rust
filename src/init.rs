@@ -7,8 +7,8 @@ pub enum InitializeProgramError {
 
 #[derive(Debug, Clone)]
 pub struct ProgramSegments<'a> {
-    pub program_text: &'a [u8],
-    pub data: &'a [u8],
+    pub ro_data: &'a [u8],
+    pub rw_data: &'a [u8],
     pub z: usize,
     pub s: usize,
     pub code: &'a [u8],
@@ -61,8 +61,8 @@ pub fn parse_program_segments<'a>(program: &'a [u8]) -> Result<ProgramSegments<'
     let c = &program[offset..offset + c_size];
 
     Ok(ProgramSegments {
-        program_text: o,
-        data: w,
+        ro_data: o,
+        rw_data: w,
         z,
         s,
         code: c,
@@ -83,46 +83,41 @@ pub fn construct_memory(program_segments: &ProgramSegments, args: &[u8]) -> Memo
     }
 
     let mut builder = Memory::builder();
-    let program_text = program_segments.program_text;
-    let data = program_segments.data;
+    let ro_data = program_segments.ro_data;
+    let rw_data = program_segments.rw_data;
     let z = program_segments.z;
     let s = program_segments.s;
 
     // Compute boundaries
-    let prog_start = MIN_ADDR;
-    let prog_region_len = align_to_page_size(program_text.len());
+    let ro_start = MIN_ADDR;
+    let ro_len = align_to_page_size(ro_data.len());
 
-    let data_start = 2 * MIN_ADDR + align_to_min_addr(program_text.len());
-    let data_region_len = align_to_page_size(data.len()) + z * PAGE_SIZE;
-
-    let heap_start = data_start + data_region_len;
+    let rw_start = 2 * MIN_ADDR + align_to_min_addr(ro_data.len());
+    let rw_len = align_to_page_size(rw_data.len()) + z * PAGE_SIZE;
 
     let stack_start = MAX_ADDR - 2 * MIN_ADDR - LAYOUT_BUFFER_SIZE - align_to_page_size(s);
     let stack_len = align_to_page_size(s);
-    let heap_end = stack_start;
 
     let args_start = MAX_ADDR - MIN_ADDR - LAYOUT_BUFFER_SIZE;
-    let args_region_len = align_to_page_size(args.len());
+    let args_len = align_to_page_size(args.len());
 
-    // Program text
+    // Read-only data
     builder
-        .get_mut_slice(prog_start, program_text.len())
-        .copy_from_slice(program_text);
-    //  Data
+        .get_mut_slice(ro_start, ro_data.len())
+        .copy_from_slice(ro_data);
+    //  Read-write data
     builder
-        .get_mut_slice(data_start, data.len())
-        .copy_from_slice(data);
+        .get_mut_slice(rw_start, rw_data.len())
+        .copy_from_slice(rw_data);
     //  Args
     builder
         .get_mut_slice(args_start, args.len())
         .copy_from_slice(args);
 
-    builder.set_access(prog_start, prog_region_len, Permission::Read);
-    builder.set_access(data_start, data_region_len, Permission::ReadWrite);
+    builder.set_access(ro_start, ro_len, Permission::Read);
+    builder.set_access(rw_start, rw_len, Permission::ReadWrite);
     builder.set_access(stack_start, stack_len, Permission::ReadWrite);
-    builder.set_access(args_start, args_region_len, Permission::Read);
-
-    builder.set_heap_bounds(heap_start, heap_end);
+    builder.set_access(args_start, args_len, Permission::Read);
 
     builder.build()
 }

@@ -5,7 +5,7 @@ use crate::vm::{InstructionResult, Vm};
 pub fn dispatch_no_args(opcode: u8) -> InstructionResult {
     match opcode {
         TRAP => InstructionResult::Panic,
-        FALLTHROUGH => InstructionResult::Continue,
+        FALLTHROUGH | UNLIKELY => InstructionResult::Continue,
         _ => InstructionResult::Panic,
     }
 }
