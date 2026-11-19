@@ -95,6 +95,32 @@ mod tests {
             "Trap bit not set correctly"
         );
     }
+
+    #[test]
+    fn test_code_size_limit() {
+        use pvm_core::core::consts::ZC;
+        for (len, ok) in [(ZC, true), (ZC + 1, false)] {
+            let encoded = encode_program(&vec![0u8; len], &vec![0u8; len.div_ceil(8)], &[], 1);
+            assert_eq!(deblob(&encoded).is_ok(), ok, "code length {len}");
+        }
+    }
+
+    #[test]
+    fn test_jump_table_size_limit() {
+        use pvm_core::core::consts::ZJ;
+        for (entries, ok) in [(ZJ, true), (ZJ + 1, false)] {
+            let encoded = encode_program(&[0], &[1], &vec![0usize; entries], 1);
+            assert_eq!(deblob(&encoded).is_ok(), ok, "jump table entries {entries}");
+        }
+    }
+
+    #[test]
+    fn test_jump_table_entry_size_limit() {
+        for (z, ok) in [(4, true), (5, false)] {
+            let encoded = encode_program(&[0], &[1], &[7], z);
+            assert_eq!(deblob(&encoded).is_ok(), ok, "z = {z}");
+        }
+    }
 }
 
 #[cfg(test)]
@@ -191,4 +217,5 @@ mod bitmask_skip_tests {
         let actual_skips3 = compute_skips(&packed3);
         assert_eq!(expected_skips3, actual_skips3, "Long program trap effect");
     }
+
 }

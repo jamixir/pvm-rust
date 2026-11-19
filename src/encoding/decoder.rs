@@ -1,3 +1,4 @@
+use crate::core::consts::{ZC, ZJ};
 use crate::core::{BitMask, Program};
 
 #[cfg_attr(feature = "std", derive(thiserror::Error))]
@@ -23,6 +24,11 @@ pub fn deblob(bin: &[u8]) -> Result<Deblob, DecodeError> {
     let (jump_len, rest) = decode_next_integer(bin)?;
     let (z, rest) = decode_next_le(rest, 1)?;
     let (prog_len, rest) = decode_next_integer(rest)?;
+
+    // Formula (A.2) v0.8.0, size limits from GP #559
+    if z > 4 || jump_len > ZJ as u64 || prog_len > ZC as u64 {
+        return Err(DecodeError::InvalidProgram);
+    }
 
     let (jump_table, rest) = decode_jump_table(rest, jump_len as usize, z)?;
 
