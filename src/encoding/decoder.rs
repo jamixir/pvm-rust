@@ -9,6 +9,8 @@ pub enum DecodeError {
     InvalidIntegerEncoding,
     #[error("Invalid program length")]
     InvalidProgramLength,
+    #[error("Invalid program")]
+    InvalidProgram,
 }
 
 pub struct Deblob {

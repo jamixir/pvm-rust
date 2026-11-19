@@ -6,7 +6,7 @@ mod tests {
     use pvm_core::vm::{InstructionResult, VmContext, VmState};
 
     fn create_test_context(program: Program, bitmask: BitMask) -> VmContext {
-        let start_set = StartSet::build(&program, &bitmask);
+        let start_set = StartSet::build(&program, &bitmask).unwrap();
         VmContext {
             program,
             bitmask,
@@ -22,7 +22,7 @@ mod tests {
 
     #[test]
     fn test_ecalli_sets_ecall_exit_status_with_immediate_value() {
-        let program = Program::from_vec(vec![ECALLI, 42]);
+        let program = Program::from_vec(vec![ECALLI, 42, TRAP]);
         let bitmask = BitMask::from_bytes(&[0b101], program.len());
         let context = create_test_context(program, bitmask);
         let mut state = create_test_state(0);
@@ -34,7 +34,7 @@ mod tests {
 
     #[test]
     fn test_ecalli_handles_multi_byte_immediate() {
-        let program = Program::from_vec(vec![ECALLI, 0x78, 0x56, 0x34, 0x12]);
+        let program = Program::from_vec(vec![ECALLI, 0x78, 0x56, 0x34, 0x12, TRAP]);
         let bitmask = BitMask::from_bytes(&[0b100001], program.len());
         let context = create_test_context(program, bitmask);
         let mut state = create_test_state(0);
@@ -90,8 +90,8 @@ mod tests {
 
     #[test]
     fn test_unknown_opcode_returns_panic() {
-        let program = Program::from_vec(vec![200]); // Invalid opcode (not in one_immediate category)
-        let bitmask = BitMask::from_bytes(&[0b101], program.len());
+        let program = Program::from_vec(vec![200, TRAP]); // 200 is not a one-immediate opcode
+        let bitmask = BitMask::from_bytes(&[0b11], program.len());
         let context = create_test_context(program, bitmask);
         let mut state = create_test_state(0);
 
@@ -103,7 +103,7 @@ mod tests {
     #[test]
     fn test_ecalli_with_different_immediate_sizes() {
         // Test 1-byte immediate
-        let program = Program::from_vec(vec![ECALLI, 0x42]);
+        let program = Program::from_vec(vec![ECALLI, 0x42, TRAP]);
         let bitmask = BitMask::from_bytes(&[0b101], program.len()); // skip 0 = read 1 byte
         let context = create_test_context(program, bitmask);
         let mut state = create_test_state(0);
@@ -111,7 +111,7 @@ mod tests {
         assert_eq!(result, InstructionResult::Ecall { call_id: 0x42 });
 
         // Test 2-byte immediate
-        let program = Program::from_vec(vec![ECALLI, 0x34, 0x12]);
+        let program = Program::from_vec(vec![ECALLI, 0x34, 0x12, TRAP]);
         let bitmask = BitMask::from_bytes(&[0b1001], program.len()); // skip 1 = read 2 bytes
         let context = create_test_context(program, bitmask);
         let mut state = create_test_state(0);
@@ -119,7 +119,7 @@ mod tests {
         assert_eq!(result, InstructionResult::Ecall { call_id: 0x1234 });
 
         // Test 3-byte immediate
-        let program = Program::from_vec(vec![ECALLI, 0x56, 0x34, 0x12]);
+        let program = Program::from_vec(vec![ECALLI, 0x56, 0x34, 0x12, TRAP]);
         let bitmask = BitMask::from_bytes(&[0b10001], program.len()); // skip 2 = read 3 bytes
         let context = create_test_context(program, bitmask);
         let mut state = create_test_state(0);

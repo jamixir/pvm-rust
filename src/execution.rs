@@ -28,7 +28,7 @@ pub fn execute_linked(
         Ok(result) => result,
         Err(_) => return None,
     };
-    let start_set = StartSet::build(&deblob_result.program, &deblob_result.bitmask);
+    let start_set = StartSet::build(&deblob_result.program, &deblob_result.bitmask).ok()?;
 
     let tracer = if env::var("PVM_TRACE").map(|v| v == "true").unwrap_or(false) {
         Some(Tracer::new())
@@ -66,7 +66,7 @@ pub fn execute_disassembled(
     gas: u64,
 ) -> ExecutionOutput {
     let deblob_result = deblob(code).expect("Failed to decode program");
-    let start_set = StartSet::build(&deblob_result.program, &deblob_result.bitmask);
+    let start_set = StartSet::build(&deblob_result.program, &deblob_result.bitmask).expect("Invalid program");
 
     let tracer = if env::var("PVM_TRACE").map(|v| v == "true").unwrap_or(false) {
         Some(Tracer::new())

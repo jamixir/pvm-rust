@@ -6,7 +6,7 @@ mod tests {
     use pvm_core::vm::{InstructionResult, VmContext, VmState};
 
     fn create_test_context(program: Program, bitmask: BitMask) -> VmContext {
-        let start_set = StartSet::build(&program, &bitmask);
+        let start_set = StartSet::build(&program, &bitmask).unwrap();
         VmContext {
             program,
             bitmask,
@@ -28,9 +28,9 @@ mod tests {
     fn test_load_imm_jump_loads_immediate_value_and_jumps() {
         // Program: load_imm_jump r1, 42, target=10
         // 0x11 = register 1, immediate length 1
-        let program = Program::from_vec(vec![LOAD_IMM_JUMP, 0x11, 42, 4]);
+        let program = Program::from_vec(vec![LOAD_IMM_JUMP, 0x11, 42, 4, TRAP]);
         // Bitmask: 8 = skip 3 bytes (1 for opcode + 1 for params + 1 for immediate + 1 for offset)
-        let bitmask = BitMask::from_bytes(&[0b0001], program.len());
+        let bitmask = BitMask::from_bytes(&[0b10001], program.len());
         let context = create_test_context(program, bitmask);
         let mut state = create_test_state(0);
 
@@ -66,8 +66,9 @@ mod tests {
             10,
             5, // store_imm_u8 r0, 10, 5
             FALLTHROUGH,
+            TRAP,
         ]);
-        let bitmask = BitMask::from_bytes(&[0b00010001, 0b1], program.len());
+        let bitmask = BitMask::from_bytes(&[0b00010001, 0b11], program.len());
         let context = create_test_context(program, bitmask);
         let mut registers = Registers::new();
         registers.set(1, 42);
@@ -91,8 +92,9 @@ mod tests {
             5,    // store_imm_u8 r0, 10, 5
             TRAP, // trap
             FALLTHROUGH,
+            TRAP,
         ]);
-        let bitmask = BitMask::from_bytes(&[0b00010001, 0b11], program.len());
+        let bitmask = BitMask::from_bytes(&[0b00010001, 0b111], program.len());
 
         let context = create_test_context(program, bitmask);
         let mut registers = Registers::new();
@@ -106,7 +108,7 @@ mod tests {
 
     #[test]
     fn test_branch_lt_u_imm_compares_unsigned_values() {
-        let program = Program::from_vec(vec![BRANCH_LT_U_IMM, 0x11, 0xFF, 5, FALLTHROUGH]);
+        let program = Program::from_vec(vec![BRANCH_LT_U_IMM, 0x11, 0xFF, 5, FALLTHROUGH, TRAP]);
         // Bitmask: 17 = skip 4 bytes
         let bitmask = BitMask::from_bytes(&[0b110001], program.len());
         let context = create_test_context(program, bitmask);
@@ -121,7 +123,7 @@ mod tests {
 
     #[test]
     fn test_branch_le_u_imm_handles_equal_values() {
-        let program = Program::from_vec(vec![BRANCH_LE_U_IMM, 0x11, 0x80, 5, FALLTHROUGH]);
+        let program = Program::from_vec(vec![BRANCH_LE_U_IMM, 0x11, 0x80, 5, FALLTHROUGH, TRAP]);
         // Bitmask: 17 = skip 4 bytes
         let bitmask = BitMask::from_bytes(&[0b110001], program.len());
         let context = create_test_context(program, bitmask);
@@ -136,7 +138,7 @@ mod tests {
 
     #[test]
     fn test_branch_ge_u_imm_handles_greater_values() {
-        let program = Program::from_vec(vec![BRANCH_GE_U_IMM, 0x11, 0x7F, 5, FALLTHROUGH]);
+        let program = Program::from_vec(vec![BRANCH_GE_U_IMM, 0x11, 0x7F, 5, FALLTHROUGH, TRAP]);
         // Bitmask: 17 = skip 4 bytes
         let bitmask = BitMask::from_bytes(&[0b110001], program.len());
         let context = create_test_context(program, bitmask);
@@ -151,7 +153,7 @@ mod tests {
 
     #[test]
     fn test_branch_gt_u_imm_handles_strictly_greater_values() {
-        let program = Program::from_vec(vec![BRANCH_GT_U_IMM, 0x11, 0x7F, 5, FALLTHROUGH]);
+        let program = Program::from_vec(vec![BRANCH_GT_U_IMM, 0x11, 0x7F, 5, FALLTHROUGH, TRAP]);
         // Bitmask: 17 = skip 4 bytes
         let bitmask = BitMask::from_bytes(&[0b110001], program.len());
         let context = create_test_context(program, bitmask);
@@ -166,7 +168,7 @@ mod tests {
 
     #[test]
     fn test_branch_lt_s_imm_compares_signed_values() {
-        let program = Program::from_vec(vec![BRANCH_LT_S_IMM, 0x11, 0x07, 5, FALLTHROUGH]);
+        let program = Program::from_vec(vec![BRANCH_LT_S_IMM, 0x11, 0x07, 5, FALLTHROUGH, TRAP]);
         // Bitmask: 17 = skip 4 bytes
         let bitmask = BitMask::from_bytes(&[0b110001], program.len());
         let context = create_test_context(program, bitmask);
@@ -181,7 +183,7 @@ mod tests {
 
     #[test]
     fn test_branch_le_s_imm_handles_equal_signed_values() {
-        let program = Program::from_vec(vec![BRANCH_LE_S_IMM, 0x11, 0x08, 5, FALLTHROUGH]);
+        let program = Program::from_vec(vec![BRANCH_LE_S_IMM, 0x11, 0x08, 5, FALLTHROUGH, TRAP]);
         // Bitmask: 17 = skip 4 bytes
         let bitmask = BitMask::from_bytes(&[0b110001], program.len());
         let context = create_test_context(program, bitmask);
@@ -196,7 +198,7 @@ mod tests {
 
     #[test]
     fn test_branch_ge_s_imm_handles_greater_signed_values() {
-        let program = Program::from_vec(vec![BRANCH_GE_S_IMM, 0x11, 0x0D, 5, FALLTHROUGH]);
+        let program = Program::from_vec(vec![BRANCH_GE_S_IMM, 0x11, 0x0D, 5, FALLTHROUGH, TRAP]);
         // Bitmask: 17 = skip 4 bytes
         let bitmask = BitMask::from_bytes(&[0b110001], program.len());
         let context = create_test_context(program, bitmask);
@@ -211,7 +213,7 @@ mod tests {
 
     #[test]
     fn test_branch_gt_s_imm_handles_strictly_greater_signed_values() {
-        let program = Program::from_vec(vec![BRANCH_GT_S_IMM, 0x11, 0x0C, 5, FALLTHROUGH]);
+        let program = Program::from_vec(vec![BRANCH_GT_S_IMM, 0x11, 0x0C, 5, FALLTHROUGH, TRAP]);
         // Bitmask: 17 = skip 4 bytes
         let bitmask = BitMask::from_bytes(&[0b110001], program.len());
         let context = create_test_context(program, bitmask);
@@ -277,8 +279,8 @@ mod tests {
 
     #[test]
     fn test_unknown_opcode_returns_panic() {
-        let program = Program::from_vec(vec![200, 0, 0]); // Invalid opcode
-        let bitmask = BitMask::from_bytes(&[0b001], program.len());
+        let program = Program::from_vec(vec![200, 0, 0, TRAP]); // 200 is not a reg-imm-offset opcode
+        let bitmask = BitMask::from_bytes(&[0b1001], program.len());
         let context = create_test_context(program, bitmask);
         let mut state = create_test_state(0);
 

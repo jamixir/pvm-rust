@@ -13,8 +13,8 @@ pub const PAGES_PER_ACCESS_WORD: usize = 32;
 
 pub const GAS_COST: u64 = 1;
 
-pub const TERMINATION_INSTRUCTIONS: [bool; 231] = {
-    let mut arr = [false; 231];
+pub const TERMINATION_INSTRUCTIONS: [bool; 256] = {
+    let mut arr = [false; 256];
 
     // Trap and fallthrough
     arr[0] = true; // trap
@@ -51,5 +51,5 @@ pub const TERMINATION_INSTRUCTIONS: [bool; 231] = {
 };
 
 pub fn is_termination_instruction(opcode: u8) -> bool {
-    unsafe { *TERMINATION_INSTRUCTIONS.get_unchecked(opcode as usize) }
+    TERMINATION_INSTRUCTIONS[opcode as usize]
 }

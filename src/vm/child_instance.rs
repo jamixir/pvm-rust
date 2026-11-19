@@ -29,7 +29,8 @@ impl ChildVmInstance {
     ) -> Result<Self, VmError> {
         let deblob_result = deblob(program_blob).map_err(|_| VmError::InvalidProgramBlob)?;
 
-        let start_set = StartSet::build(&deblob_result.program, &deblob_result.bitmask);
+        let start_set = StartSet::build(&deblob_result.program, &deblob_result.bitmask)
+            .map_err(|_| VmError::InvalidProgramBlob)?;
 
         let context = Arc::new(VmContext {
             program: deblob_result.program,

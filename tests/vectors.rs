@@ -116,7 +116,10 @@ fn run_test_case(
         setup_memory_with_permissions(&test_case.initial_page_map, &test_case.initial_memory)?;
 
     let deblob_result = deblob(&test_case.program)?;
-    let start_set = StartSet::build(&deblob_result.program, &deblob_result.bitmask);
+    let state = VmState::new(registers, test_case.initial_pc, test_case.initial_gas);
+    let Ok(start_set) = StartSet::build(&deblob_result.program, &deblob_result.bitmask) else {
+        return Ok((ExecutionResult::Panic, state, memory));
+    };
 
     let context = Arc::new(VmContext {
         program: deblob_result.program,
@@ -125,8 +128,6 @@ fn run_test_case(
         start_set,
         tracer: None,
     });
-
-    let state = VmState::new(registers, test_case.initial_pc, test_case.initial_gas);
 
     let mut vm = Vm::test_instance(context, state, Some(memory));
     let execution_result = vm.execute();

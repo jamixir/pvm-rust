@@ -24,6 +24,12 @@ impl Vm {
     }
 
     pub fn execute(&mut self) -> ExecutionResult {
+        // Formula (A.2) v0.8.0
+        // v_inst: ı < |k| ∧ k_ı = 1
+        let pc = self.state.pc;
+        if pc >= self.context.program.len() || !self.context.bitmask.is_set(pc) {
+            return ExecutionResult::Panic;
+        }
         loop {
             let exit_reason = self.single_step_run();
 

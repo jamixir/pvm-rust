@@ -1,4 +1,6 @@
 use crate::core::{consts::is_termination_instruction, BitMask, Program};
+use crate::encoding::DecodeError;
+use crate::vm::{get_category, InstructionCategory};
 
 #[derive(Debug)]
 pub struct StartSet {
@@ -16,27 +18,28 @@ impl StartSet {
         }
     }
 
-    pub fn build(program: &Program, bitmask: &BitMask) -> Self {
-        let num_words = program.len().div_ceil(64);
-        let mut start_set = Self::new(num_words);
+    // Formula (A.2) v0.8.0
+    // Formula (A.5) v0.8.0
+    pub fn build(program: &Program, bitmask: &BitMask) -> Result<Self, DecodeError> {
+        let len = program.len();
+        let mut start_set = Self::new(len.div_ceil(64));
         start_set.add(0);
 
         let mut pos = 0;
-        while pos < program.len() {
-            let opcode = program[pos];
+        loop {
+            if pos >= len || !bitmask.is_set(pos) || get_category(program[pos]) == InstructionCategory::Unknown {
+                return Err(DecodeError::InvalidProgram);
+            }
+            let ends_block = is_termination_instruction(program[pos]);
             let next_pos = pos + 1 + bitmask.skip(pos);
-            // Check if current position is a termination instruction
-            // since we  are jumping using skip, we always land on an opcode
-            // so there is no need to check if the position is set in the bitmask
-            if is_termination_instruction(opcode) {
-                // Mark the next instruction after termination as jumpable
+            if next_pos >= len {
+                return if ends_block { Ok(start_set) } else { Err(DecodeError::InvalidProgram) };
+            }
+            if ends_block {
                 start_set.add(next_pos);
             }
-
             pos = next_pos;
         }
-
-        start_set
     }
 
     #[inline(always)]
