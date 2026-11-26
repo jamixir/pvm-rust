@@ -1,5 +1,5 @@
 use pvm_core::core::{BitMask, Program};
-use pvm_core::vm::gas_model::{has_cost, instruction_cost, InstructionCost, Units};
+use pvm_core::vm::gas_cost::{has_cost, instruction_cost, InstructionCost, Units};
 use pvm_core::vm::instructions::opcodes::*;
 use pvm_core::vm::{get_category, InstructionCategory};
 

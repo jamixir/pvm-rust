@@ -2,6 +2,22 @@ use crate::core::{BitMask, Program};
 use crate::vm::instructions::opcodes::*;
 use crate::vm::utils::{decode_bytes, unsigned_to_signed};
 use crate::vm::{get_category, InstructionCategory};
+use std::ops::{Add, Sub};
+
+const A: u8 = 1;
+const B: u8 = 2;
+const D: u8 = 4;
+
+const NO_UNITS: Units = Units { alu: 0, load: 0, store: 0, mul: 0, div: 0 };
+const ALU: Units = Units { alu: 1, ..NO_UNITS };
+const TWO_ALU: Units = Units { alu: 2, ..NO_UNITS };
+const ALU_LOAD: Units = Units { load: 1, ..ALU };
+const ALU_STORE: Units = Units { store: 1, ..ALU };
+const ALU_MUL: Units = Units { mul: 1, ..ALU };
+const ALU_DIV: Units = Units { div: 1, ..ALU };
+
+// Formula (A.64) v0.8.0
+const MEMORY_CYCLES: u8 = 25;
 
 // Formula (A.51) v0.8.0
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -48,20 +64,40 @@ struct OpcodeCost {
     writes: u8,
 }
 
-const A: u8 = 1;
-const B: u8 = 2;
-const D: u8 = 4;
+impl Units {
+    // Formula (A.53) v0.8.0
+    pub fn fits_in(self, free: Units) -> bool {
+        self.alu <= free.alu && self.load <= free.load && self.store <= free.store && self.mul <= free.mul && self.div <= free.div
+    }
+}
 
-const NO_UNITS: Units = Units { alu: 0, load: 0, store: 0, mul: 0, div: 0 };
-const ALU: Units = Units { alu: 1, ..NO_UNITS };
-const TWO_ALU: Units = Units { alu: 2, ..NO_UNITS };
-const ALU_LOAD: Units = Units { load: 1, ..ALU };
-const ALU_STORE: Units = Units { store: 1, ..ALU };
-const ALU_MUL: Units = Units { mul: 1, ..ALU };
-const ALU_DIV: Units = Units { div: 1, ..ALU };
+// Formula (A.52) v0.8.0
+impl Add for Units {
+    type Output = Units;
+    fn add(self, other: Units) -> Units {
+        Units {
+            alu: self.alu + other.alu,
+            load: self.load + other.load,
+            store: self.store + other.store,
+            mul: self.mul + other.mul,
+            div: self.div + other.div,
+        }
+    }
+}
 
-// Formula (A.64) v0.8.0
-const MEMORY_CYCLES: u8 = 25;
+// Formula (A.52) v0.8.0
+impl Sub for Units {
+    type Output = Units;
+    fn sub(self, other: Units) -> Units {
+        Units {
+            alu: self.alu - other.alu,
+            load: self.load - other.load,
+            store: self.store - other.store,
+            mul: self.mul - other.mul,
+            div: self.div - other.div,
+        }
+    }
+}
 
 // Section A.10 v0.8.0
 fn opcode_cost(opcode: u8) -> Option<OpcodeCost> {
@@ -142,8 +178,9 @@ fn byte(program: &Program, i: usize) -> u8 {
 
 // r_A, r_B, r_D
 fn operand_regs(program: &Program, pc: usize) -> [u8; 3] {
-    let b1 = byte(program, pc + 1);
-    let (lo, hi, b2) = ((b1 & 15).min(12), (b1 >> 4).min(12), byte(program, pc + 2).min(12));
+    let lo = (byte(program, pc + 1) & 15).min(12);
+    let hi = (byte(program, pc + 1) >> 4).min(12);
+    let b2 = byte(program, pc + 2).min(12);
     match get_category(byte(program, pc)) {
         // Formula (A.35) v0.8.0
         InstructionCategory::ThreeRegisters => [lo, hi, b2],
@@ -159,8 +196,18 @@ fn operand_regs(program: &Program, pc: usize) -> [u8; 3] {
 }
 
 // Formula (A.50) v0.8.0
-fn regs(roles: u8, operands: [u8; 3]) -> u16 {
-    (0..3).filter(|i| roles >> i & 1 == 1).fold(0, |set, i| set | 1 << operands[i])
+fn regs(roles: u8, [r_a, r_b, r_d]: [u8; 3]) -> u16 {
+    let mut set = 0;
+    if roles & A != 0 {
+        set |= 1 << r_a;
+    }
+    if roles & B != 0 {
+        set |= 1 << r_b;
+    }
+    if roles & D != 0 {
+        set |= 1 << r_d;
+    }
+    set
 }
 
 // Formula (A.30) v0.8.0
@@ -171,16 +218,26 @@ fn branch_target(program: &Program, pc: usize, at: usize, len: usize) -> i64 {
 
 // Formula (A.65) v0.8.0
 fn branch_cycles(program: &Program, pc: usize, skip: usize, target: i64) -> u32 {
+    let next_op = byte(program, pc + 1 + skip);
     // ζ is undefined below 0, read as trap
-    let target = usize::try_from(target).map_or(TRAP, |t| byte(program, t));
-    if [byte(program, pc + 1 + skip), target].into_iter().any(|op| matches!(op, TRAP | UNLIKELY)) { 1 } else { 20 }
+    let target_op = usize::try_from(target).map_or(TRAP, |t| byte(program, t));
+    if is_trap_or_unlikely(next_op) || is_trap_or_unlikely(target_op) {
+        1
+    } else {
+        20
+    }
+}
+
+fn is_trap_or_unlikely(opcode: u8) -> bool {
+    opcode == TRAP || opcode == UNLIKELY
 }
 
 // Formula (A.58) v0.8.0
 pub fn instruction_cost(program: &Program, bitmask: &BitMask, pc: usize) -> InstructionCost {
     let cost = opcode_cost(byte(program, pc)).expect("validated program has only known opcodes");
     let operands = operand_regs(program, pc);
-    let (src, dst) = (regs(cost.reads, operands), regs(cost.writes, operands));
+    let src = regs(cost.reads, operands);
+    let dst = regs(cost.writes, operands);
 
     let cycles = match cost.cycles {
         Cycles::Fixed(c) => u32::from(c),
