@@ -11,19 +11,19 @@ pub fn dispatch_two_registers_one_offset(
     let (w_a, w_b, v_x) = get_two_registers_one_offset_params(context, state);
 
     match opcode {
-        BRANCH_EQ => context.branch(v_x, w_a == w_b),
-        BRANCH_NE => context.branch(v_x, w_a != w_b),
-        BRANCH_LT_U => context.branch(v_x, w_a < w_b),
+        BRANCH_EQ => context.branch(state.pc, v_x, w_a == w_b),
+        BRANCH_NE => context.branch(state.pc, v_x, w_a != w_b),
+        BRANCH_LT_U => context.branch(state.pc, v_x, w_a < w_b),
         BRANCH_LT_S => {
             let w_a_signed = unsigned_to_signed(w_a, 8);
             let w_b_signed = unsigned_to_signed(w_b, 8);
-            context.branch(v_x, w_a_signed < w_b_signed)
+            context.branch(state.pc, v_x, w_a_signed < w_b_signed)
         }
-        BRANCH_GE_U => context.branch(v_x, w_a >= w_b),
+        BRANCH_GE_U => context.branch(state.pc, v_x, w_a >= w_b),
         BRANCH_GE_S => {
             let w_a_signed = unsigned_to_signed(w_a, 8);
             let w_b_signed = unsigned_to_signed(w_b, 8);
-            context.branch(v_x, w_a_signed >= w_b_signed)
+            context.branch(state.pc, v_x, w_a_signed >= w_b_signed)
         }
         _ => InstructionResult::Panic,
     }

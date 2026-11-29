@@ -57,7 +57,7 @@ impl Simulation<'_> {
             }
         }
         self.decode_slots -= 1;
-        self.next = Some(pc + 1 + self.bitmask.skip(pc));
+        self.next = Some(self.bitmask.next_instruction(pc));
     }
 
     // Formula (A.58) v0.8.0
@@ -68,7 +68,7 @@ impl Simulation<'_> {
         }
         self.entries.push(Entry { stage: Stage::Decoded, cycles_left: cost.cycles, deps, writes: cost.dst, units: cost.units });
         self.decode_slots -= cost.decode_slots;
-        self.next = if is_termination_instruction(self.program[pc]) { None } else { Some(pc + 1 + self.bitmask.skip(pc)) };
+        self.next = if is_termination_instruction(self.program[pc]) { None } else { Some(self.bitmask.next_instruction(pc)) };
     }
 
     // Formula (A.60) v0.8.0

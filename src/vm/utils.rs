@@ -4,9 +4,7 @@ use crate::vm::{InstructionResult, Vm};
 impl Vm {
     pub fn next_counter(&self, exit_reason: &InstructionResult, prev_counter: usize) -> usize {
         match exit_reason {
-            InstructionResult::Continue => {
-                prev_counter + 1 + self.context.bitmask.skip(prev_counter)
-            }
+            InstructionResult::Continue => self.context.bitmask.next_instruction(prev_counter),
             InstructionResult::Jump(destination) => *destination,
             InstructionResult::Halt => 0,
             InstructionResult::Panic => 0,

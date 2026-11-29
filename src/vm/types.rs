@@ -92,12 +92,24 @@ impl VmContext {
         }
     }
 
+    // Formula (A.20) v0.8.0
     #[inline(always)]
-    pub fn branch(&self, destination: usize, should_branch: bool) -> InstructionResult {
-        match (should_branch, self.start_set.includes(destination)) {
+    pub fn static_jump(&self, destination: usize) -> InstructionResult {
+        if self.start_set.includes(destination) {
+            InstructionResult::Jump(destination)
+        } else {
+            InstructionResult::Panic
+        }
+    }
+
+    // Formula (A.21) v0.8.0: both targets must start a block, whether or not the branch is taken
+    #[inline(always)]
+    pub fn branch(&self, pc: usize, destination: usize, should_branch: bool) -> InstructionResult {
+        let next = self.bitmask.next_instruction(pc);
+        match (self.start_set.includes(destination) && self.start_set.includes(next), should_branch) {
+            (false, _) => InstructionResult::Panic,
             (true, true) => InstructionResult::Jump(destination),
-            (true, false) => InstructionResult::Panic,
-            (false, _) => InstructionResult::Continue,
+            (true, false) => InstructionResult::Continue,
         }
     }
 

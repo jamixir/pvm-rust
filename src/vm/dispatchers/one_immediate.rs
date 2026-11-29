@@ -25,7 +25,7 @@ pub fn dispatch_one_immediate(
             let l_x = bitmask.skip(state.pc).min(4);
             let shift_signed = unsigned_to_signed(decode_bytes(program, state.pc + 1, l_x), l_x);
             let v_x = ((state.pc as i64).wrapping_add(shift_signed)) as usize;
-            context.branch(v_x, true)
+            context.static_jump(v_x)
         }
         _ => {
             // Unknown opcode in one-immediate category - panic

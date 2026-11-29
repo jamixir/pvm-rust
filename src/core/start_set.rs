@@ -34,7 +34,7 @@ impl StartSet {
                 return Err(DecodeError::InvalidProgram);
             }
             let ends_block = is_termination_instruction(program[pos]);
-            let next_pos = pos + 1 + bitmask.skip(pos);
+            let next_pos = bitmask.next_instruction(pos);
             if next_pos >= len {
                 if !ends_block {
                     return Err(DecodeError::InvalidProgram);

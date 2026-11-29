@@ -12,7 +12,8 @@ use std::sync::Arc;
 const VECTORS_DIR: &str = "../new-gas-cost-model/tests/programs";
 
 // Where GP v0.8.0 and the vectors disagree, we follow GP.
-// inst_fallthrough falls off the end of the code: GP panics before charging the next block.
+// inst_fallthrough: the fallthrough is the last instruction, so it panics (A.20) instead of
+// entering a block past the end of the code, and the vector charges for that block.
 const GP_DIFFERS: [&str; 1] = ["inst_fallthrough.json"];
 
 fn bytes(value: &Value) -> Vec<u8> {
@@ -68,7 +69,7 @@ fn run(test: &Value) -> Vec<String> {
         if step.get("run").is_some() {
             if matches!(result, Some(ExecutionResult::HostCall { .. })) {
                 // Psi_H: the caller moves pc past the ecalli
-                vm.state.pc += 1 + vm.context.bitmask.skip(vm.state.pc);
+                vm.state.pc = vm.context.bitmask.next_instruction(vm.state.pc);
             }
             result = Some(vm.execute());
         }

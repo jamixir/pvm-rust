@@ -13,55 +13,55 @@ pub fn dispatch_reg_immediate_offset(
     match opcode {
         LOAD_IMM_JUMP => {
             state.registers.set(r_a, v_x);
-            context.branch(v_y, true)
+            context.static_jump(v_y)
         }
         BRANCH_EQ_IMM => {
             let w_a = state.registers.get(r_a);
-            context.branch(v_y, w_a == v_x)
+            context.branch(state.pc, v_y, w_a == v_x)
         }
         BRANCH_NE_IMM => {
             let w_a = state.registers.get(r_a);
-            context.branch(v_y, w_a != v_x)
+            context.branch(state.pc, v_y, w_a != v_x)
         }
         BRANCH_LT_U_IMM => {
             let w_a = state.registers.get(r_a);
-            context.branch(v_y, w_a < v_x)
+            context.branch(state.pc, v_y, w_a < v_x)
         }
         BRANCH_LE_U_IMM => {
             let w_a = state.registers.get(r_a);
-            context.branch(v_y, w_a <= v_x)
+            context.branch(state.pc, v_y, w_a <= v_x)
         }
         BRANCH_GE_U_IMM => {
             let w_a = state.registers.get(r_a);
-            context.branch(v_y, w_a >= v_x)
+            context.branch(state.pc, v_y, w_a >= v_x)
         }
         BRANCH_GT_U_IMM => {
             let w_a = state.registers.get(r_a);
-            context.branch(v_y, w_a > v_x)
+            context.branch(state.pc, v_y, w_a > v_x)
         }
         BRANCH_LT_S_IMM => {
             let w_a = state.registers.get(r_a);
             let w_a_signed = unsigned_to_signed(w_a, 8);
             let v_x_signed = unsigned_to_signed(v_x, 8);
-            context.branch(v_y, w_a_signed < v_x_signed)
+            context.branch(state.pc, v_y, w_a_signed < v_x_signed)
         }
         BRANCH_LE_S_IMM => {
             let w_a = state.registers.get(r_a);
             let w_a_signed = unsigned_to_signed(w_a, 8);
             let v_x_signed = unsigned_to_signed(v_x, 8);
-            context.branch(v_y, w_a_signed <= v_x_signed)
+            context.branch(state.pc, v_y, w_a_signed <= v_x_signed)
         }
         BRANCH_GE_S_IMM => {
             let w_a = state.registers.get(r_a);
             let w_a_signed = unsigned_to_signed(w_a, 8);
             let v_x_signed = unsigned_to_signed(v_x, 8);
-            context.branch(v_y, w_a_signed >= v_x_signed)
+            context.branch(state.pc, v_y, w_a_signed >= v_x_signed)
         }
         BRANCH_GT_S_IMM => {
             let w_a = state.registers.get(r_a);
             let w_a_signed = unsigned_to_signed(w_a, 8);
             let v_x_signed = unsigned_to_signed(v_x, 8);
-            context.branch(v_y, w_a_signed > v_x_signed)
+            context.branch(state.pc, v_y, w_a_signed > v_x_signed)
         }
         _ => InstructionResult::Panic,
     }
