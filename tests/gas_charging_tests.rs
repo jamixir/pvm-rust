@@ -30,6 +30,15 @@ fn exact_gas_pays_for_the_block() {
 }
 
 #[test]
+fn a_host_call_leaves_pc_on_the_ecalli() {
+    let mut vm = ecalli_then_trap();
+    assert!(matches!(vm.execute(), ExecutionResult::HostCall { call_id: 0 }));
+    assert_eq!(vm.state.pc, 0);
+    vm.state.pc += 1 + vm.context.bitmask.skip(vm.state.pc);
+    assert_eq!(vm.state.pc, 2);
+}
+
+#[test]
 fn spent_gas_above_initial_gas_is_out_of_gas() {
     let mut vm = ecalli_then_trap();
     vm.state.spent_gas = vm.state.initial_gas + 1;
@@ -41,6 +50,7 @@ fn resuming_after_a_host_call_does_not_charge_again() {
     let mut vm = ecalli_then_trap();
     assert!(matches!(vm.execute(), ExecutionResult::HostCall { .. }));
     assert!(vm.state.gas_charged);
+    vm.state.pc += 1 + vm.context.bitmask.skip(vm.state.pc);
     assert!(matches!(vm.execute(), ExecutionResult::Panic));
     assert_eq!(vm.state.spent_gas, cost(&vm, 0));
 }
@@ -50,6 +60,7 @@ fn resuming_after_a_host_call_does_not_charge_again() {
 fn panic_clears_the_flag() {
     let mut vm = ecalli_then_trap();
     vm.execute();
+    vm.state.pc += 1 + vm.context.bitmask.skip(vm.state.pc);
     vm.execute();
     assert!(!vm.state.gas_charged);
 }
