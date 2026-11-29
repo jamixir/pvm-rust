@@ -1,7 +1,6 @@
 use pvm_core::encoding::deblob;
 use pvm_core::vm::gas_simulation::block_cost;
 use serde_json::{from_str, Value};
-use std::env;
 use std::fs::{read_dir, read_to_string};
 use std::path::Path;
 
@@ -33,10 +32,12 @@ fn expected_costs(test: &Value) -> Vec<(usize, u32)> {
 // GP #559: cmov reads its destination; these pinky vectors predate it
 const CMOV_STALE: [usize; 9] = [11961, 12392, 12538, 17217, 17622, 17756, 18134, 19124, 19631];
 
-// Set GAS_COST_MODEL_DIR to a checkout of the new-gas-cost-model test vectors
+// Sibling clone of https://github.com/koute/new-gas-cost-model at 0b9ef89
+const VECTORS_DIR: &str = "../new-gas-cost-model";
+
 #[test]
 fn block_costs_match_reference_vectors() {
-    let Ok(root) = env::var("GAS_COST_MODEL_DIR") else { return };
+    let root = VECTORS_DIR;
     let mut checked = 0;
     let mut failures = Vec::new();
     for dir in ["tests/programs", "integration-tests"] {
