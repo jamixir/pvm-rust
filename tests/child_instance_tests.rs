@@ -11,7 +11,7 @@ mod child_instance {
     /// Minimal program that traps (opcode 0) — use when only validity is needed.
     fn encoded_trap_program() -> Vec<u8> {
         let program = [0u8; 4];
-        let bitmask = vec![0xFF; (program.len() + 7) / 8];
+        let bitmask = [0b1111];
         encode_program(&program, &bitmask, &[], 1)
     }
 

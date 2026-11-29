@@ -42,6 +42,12 @@ pub fn deblob(bin: &[u8]) -> Result<Deblob, DecodeError> {
     let (program_bytes, bitmask_bytes) = rest.split_at(prog_len as usize);
     let program = Program::new(program_bytes);
 
+    // Formula (A.2), (C.9) v0.8.0: exactly |c| bitmask bits, packed into octets with zero padding
+    let padding_bits = bitmask_bytes.last().map_or(0, |&last| last >> (prog_len % 8));
+    if bitmask_bytes.len() != (prog_len as usize).div_ceil(8) || (prog_len % 8 != 0 && padding_bits != 0) {
+        return Err(DecodeError::InvalidProgram);
+    }
+
     let bitmask = BitMask::from_bytes(bitmask_bytes, prog_len as usize);
 
     Ok(Deblob {
