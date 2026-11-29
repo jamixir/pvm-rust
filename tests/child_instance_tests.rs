@@ -82,15 +82,8 @@ mod child_instance {
         let encoded = encoded_trap_program();
         let mut instance =
             ChildVmInstance::new(1, &encoded, 0, 0, Registers::default()).expect("new");
-        let result = instance.execute();
-        assert!(
-            matches!(
-                result,
-                ExecutionResult::OutOfGas | ExecutionResult::Halt | ExecutionResult::Panic
-            ),
-            "got {:?}",
-            result
-        );
+        assert!(matches!(instance.execute(), ExecutionResult::OutOfGas));
+        assert_eq!(instance.get_state().spent_gas, 0);
     }
 
     #[test]

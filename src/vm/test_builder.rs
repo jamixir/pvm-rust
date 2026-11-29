@@ -1,4 +1,4 @@
-use crate::core::{BitMask, Memory, Program, Registers, StartSet};
+use crate::core::{BitMask, Memory, Program, Registers};
 use crate::vm::instructions::opcodes::TRAP;
 use crate::vm::{Vm, VmContext, VmState};
 use std::sync::Arc;
@@ -52,15 +52,7 @@ impl VmTestBuilder {
     }
 
     pub fn build(self) -> Vm {
-        let start_set = StartSet::build(&self.program, &self.bitmask).expect("Invalid program");
-
-        let context = Arc::new(VmContext {
-            program: self.program,
-            bitmask: self.bitmask,
-            jump_table: self.jump_table,
-            start_set,
-            tracer: None,
-        });
+        let context = Arc::new(VmContext::new(self.program, self.bitmask, self.jump_table, None).expect("Invalid program"));
 
         let state = VmState::new(self.registers, self.pc, self.gas);
 

@@ -3,7 +3,6 @@ use crate::{
     deblob,
     init::initialize_program,
     vm::{ExecutionResult, Vm, VmContext, VmState},
-    StartSet,
 };
 use std::sync::Arc;
 use std::env;
@@ -28,7 +27,6 @@ pub fn execute_linked(
         Ok(result) => result,
         Err(_) => return None,
     };
-    let start_set = StartSet::build(&deblob_result.program, &deblob_result.bitmask).ok()?;
 
     let tracer = if env::var("PVM_TRACE").map(|v| v == "true").unwrap_or(false) {
         Some(Tracer::new())
@@ -36,13 +34,7 @@ pub fn execute_linked(
         None
     };
 
-    let context = Arc::new(VmContext {
-        program: deblob_result.program,
-        bitmask: deblob_result.bitmask,
-        jump_table: deblob_result.jump_table,
-        start_set,
-        tracer,
-    });
+    let context = Arc::new(VmContext::new(deblob_result.program, deblob_result.bitmask, deblob_result.jump_table, tracer).ok()?);
 
     let state = VmState::new(registers, pc, gas);
     let mut vm = Vm::new(context, state, Some(memory));
@@ -66,7 +58,6 @@ pub fn execute_disassembled(
     gas: u64,
 ) -> ExecutionOutput {
     let deblob_result = deblob(code).expect("Failed to decode program");
-    let start_set = StartSet::build(&deblob_result.program, &deblob_result.bitmask).expect("Invalid program");
 
     let tracer = if env::var("PVM_TRACE").map(|v| v == "true").unwrap_or(false) {
         Some(Tracer::new())
@@ -74,13 +65,9 @@ pub fn execute_disassembled(
         None
     };
 
-    let context = Arc::new(VmContext {
-        program: deblob_result.program,
-        bitmask: deblob_result.bitmask,
-        jump_table: deblob_result.jump_table,
-        start_set,
-        tracer,
-    });
+    let context = Arc::new(
+        VmContext::new(deblob_result.program, deblob_result.bitmask, deblob_result.jump_table, tracer).expect("Invalid program"),
+    );
 
     let registers = custom_registers.unwrap_or_else(|| Registers::default());
 

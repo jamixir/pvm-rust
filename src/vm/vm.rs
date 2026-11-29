@@ -27,21 +27,21 @@ impl Vm {
         // Formula (A.2) v0.8.0
         // v_inst: ı < |k| ∧ k_ı = 1
         let pc = self.state.pc;
-        if pc >= self.context.program.len() || !self.context.bitmask.is_set(pc) {
-            return ExecutionResult::Panic;
-        }
-        loop {
-            let exit_reason = self.single_step_run();
-
-            match exit_reason {
-                StepResult::Continue if self.state.has_gas() => {
-                    continue;
-                }
-                _ => {
-                    return ExecutionResult::from(exit_reason);
+        let exit_reason = if pc >= self.context.program.len() || !self.context.bitmask.is_set(pc) {
+            StepResult::Panic
+        } else {
+            loop {
+                match self.single_step_run() {
+                    StepResult::Continue => continue,
+                    exit_reason => break exit_reason,
                 }
             }
+        };
+        // Formula (A.1) v0.8.0, GP #588: a halted or panicked machine pays again for its first block
+        if matches!(exit_reason, StepResult::Halt | StepResult::Panic) {
+            self.state.gas_charged = false;
         }
+        ExecutionResult::from(exit_reason)
     }
 
     pub fn single_step(&mut self) -> StepResult {

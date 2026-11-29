@@ -1,5 +1,5 @@
 use pvm_core::{
-    core::{Memory, Permission, Registers, StartSet},
+    core::{Memory, Permission, Registers},
     encoding::deblob,
     vm::{ExecutionResult, Vm, VmContext, VmState},
 };
@@ -117,17 +117,10 @@ fn run_test_case(
 
     let deblob_result = deblob(&test_case.program)?;
     let state = VmState::new(registers, test_case.initial_pc, test_case.initial_gas);
-    let Ok(start_set) = StartSet::build(&deblob_result.program, &deblob_result.bitmask) else {
+    let Ok(context) = VmContext::new(deblob_result.program, deblob_result.bitmask, deblob_result.jump_table, None) else {
         return Ok((ExecutionResult::Panic, state, memory));
     };
-
-    let context = Arc::new(VmContext {
-        program: deblob_result.program,
-        bitmask: deblob_result.bitmask,
-        jump_table: deblob_result.jump_table,
-        start_set,
-        tracer: None,
-    });
+    let context = Arc::new(context);
 
     let mut vm = Vm::test_instance(context, state, Some(memory));
     let execution_result = vm.execute();
