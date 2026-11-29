@@ -40,3 +40,11 @@ fn fallthrough_that_is_the_last_instruction_panics() {
     let mut vm = vm_without_trap(vec![FALLTHROUGH], &[0b1]);
     assert!(matches!(vm.single_step(), StepResult::Panic));
 }
+
+#[test]
+fn djump_past_the_jump_table_panics() {
+    // A.22: one entry, so a = 2 jumps to it and a = 4 > |j| * Z_A panics
+    let context = VmContext::new(Program::from_vec(vec![FALLTHROUGH]), BitMask::from_bytes(&[0b1], 1), vec![0], None).unwrap();
+    assert_eq!(context.djump(2), pvm_core::vm::InstructionResult::Jump(0));
+    assert_eq!(context.djump(4), pvm_core::vm::InstructionResult::Panic);
+}

@@ -117,7 +117,8 @@ impl VmContext {
         match destination {
             0xFFFF0000 => InstructionResult::Halt,
             0 => InstructionResult::Panic,
-            destination if destination > (self.jump_table.len() << 2) => InstructionResult::Panic,
+            // Formula (A.22) v0.8.0: a > |j| * Z_A with Z_A = 2
+            destination if destination > self.jump_table.len() * 2 => InstructionResult::Panic,
             _ if destination & 0b1 != 0 => InstructionResult::Panic,
             _ => {
                 let jump_to = self.jump_table[(destination >> 1) - 1];
