@@ -48,3 +48,15 @@ fn djump_past_the_jump_table_panics() {
     assert_eq!(context.djump(2), pvm_core::vm::InstructionResult::Jump(0));
     assert_eq!(context.djump(4), pvm_core::vm::InstructionResult::Panic);
 }
+
+#[test]
+fn initial_pc_that_is_not_an_instruction_panics_with_pc_zero() {
+    // A.1: ecalli 0 at 0, trap at 2. deblob fails for ı = 1 (inside ecalli) and ı = |c| = 3,
+    // so the machine panics at pc 0 without charging gas
+    for pc in [1, 3] {
+        let mut vm = vm_without_trap(vec![ECALLI, 0, 0], &[0b101]);
+        vm.state.pc = pc;
+        assert!(matches!(vm.execute(), ExecutionResult::Panic));
+        assert_eq!((vm.state.pc, vm.state.spent_gas), (0, 0));
+    }
+}

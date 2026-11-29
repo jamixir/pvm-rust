@@ -37,8 +37,10 @@ impl Vm {
                 }
             }
         };
-        // Formula (A.1) v0.8.0, GP #588: a halted or panicked machine pays again for its first block
+        // Formula (A.1) v0.8.0, GP #588: a halted or panicked machine returns pc 0
+        // and pays again for its first block
         if matches!(exit_reason, StepResult::Halt | StepResult::Panic) {
+            self.state.pc = 0;
             self.state.gas_charged = false;
         }
         ExecutionResult::from(exit_reason)
