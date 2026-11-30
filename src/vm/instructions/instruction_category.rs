@@ -23,6 +23,7 @@ static OPCODE_CATEGORY: [InstructionCategory; 256] = {
     // No args instructions
     table[TRAP as usize] = InstructionCategory::NoArgs;
     table[FALLTHROUGH as usize] = InstructionCategory::NoArgs;
+    table[UNLIKELY as usize] = InstructionCategory::NoArgs;
 
     // One immediate instructions
     table[ECALLI as usize] = InstructionCategory::OneImmediate;
@@ -71,7 +72,6 @@ static OPCODE_CATEGORY: [InstructionCategory; 256] = {
 
     // Two registers instructions
     table[MOVE_REG as usize] = InstructionCategory::TwoRegisters;
-    table[SBRK as usize] = InstructionCategory::TwoRegisters;
     table[COUNT_SET_BITS_64 as usize] = InstructionCategory::TwoRegisters;
     table[COUNT_SET_BITS_32 as usize] = InstructionCategory::TwoRegisters;
     table[LEADING_ZERO_BITS_64 as usize] = InstructionCategory::TwoRegisters;

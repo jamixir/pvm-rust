@@ -46,6 +46,16 @@ impl BitMask {
     }
 
     #[inline(always)]
+    pub fn is_set(&self, i: usize) -> bool {
+        (self.bits[i >> 6] >> (i & 63)) & 1 == 1
+    }
+
+    #[inline(always)]
+    pub fn next_instruction(&self, pc: usize) -> usize {
+        pc + 1 + self.skip(pc)
+    }
+
+    #[inline(always)]
     pub fn skip(&self, pc: usize) -> usize {
         let word_index = (pc + 1) >> 6;
         let bit_index = (pc + 1) & 63;

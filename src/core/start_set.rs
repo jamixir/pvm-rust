@@ -1,8 +1,12 @@
 use crate::core::{consts::is_termination_instruction, BitMask, Program};
+use crate::encoding::DecodeError;
+use crate::vm::{get_category, InstructionCategory};
 
 #[derive(Debug)]
 pub struct StartSet {
     set: Vec<u64>,
+    // starts_before[w]: block starts in words 0..w
+    starts_before: Vec<u32>,
 }
 
 impl StartSet {
@@ -13,30 +17,41 @@ impl StartSet {
     fn new(size: usize) -> Self {
         Self {
             set: vec![0u64; size],
+            starts_before: Vec::new(),
         }
     }
 
-    pub fn build(program: &Program, bitmask: &BitMask) -> Self {
-        let num_words = program.len().div_ceil(64);
-        let mut start_set = Self::new(num_words);
+    // Formula (A.2) v0.8.0
+    // Formula (A.5) v0.8.0
+    pub fn build(program: &Program, bitmask: &BitMask) -> Result<Self, DecodeError> {
+        let len = program.len();
+        let mut start_set = Self::new(len.div_ceil(64));
         start_set.add(0);
 
         let mut pos = 0;
-        while pos < program.len() {
-            let opcode = program[pos];
-            let next_pos = pos + 1 + bitmask.skip(pos);
-            // Check if current position is a termination instruction
-            // since we  are jumping using skip, we always land on an opcode
-            // so there is no need to check if the position is set in the bitmask
-            if is_termination_instruction(opcode) {
-                // Mark the next instruction after termination as jumpable
+        loop {
+            if pos >= len || !bitmask.is_set(pos) || get_category(program[pos]) == InstructionCategory::Unknown {
+                return Err(DecodeError::InvalidProgram);
+            }
+            let ends_block = is_termination_instruction(program[pos]);
+            let next_pos = bitmask.next_instruction(pos);
+            if next_pos >= len {
+                if !ends_block {
+                    return Err(DecodeError::InvalidProgram);
+                }
+                let mut count = 0;
+                start_set.starts_before = start_set.set.iter().map(|word| {
+                    let before = count;
+                    count += word.count_ones();
+                    before
+                }).collect();
+                return Ok(start_set);
+            }
+            if ends_block {
                 start_set.add(next_pos);
             }
-
             pos = next_pos;
         }
-
-        start_set
     }
 
     #[inline(always)]
@@ -48,6 +63,27 @@ impl StartSet {
         }
 
         (self.set[word_index] & (1u64 << bit_index)) != 0
+    }
+
+    // Formula (A.6) v0.8.0
+    pub fn start_of_block(&self, index: usize) -> usize {
+        let (mut word, bit) = self.to_index(index);
+        let at_or_below_mask = u64::MAX >> (63 - bit);
+        let mut block_starts = self.set[word] & at_or_below_mask;
+        // index 0 is always a start, so this stops
+        while block_starts == 0 {
+            word -= 1;
+            block_starts = self.set[word];
+        }
+        let highest_bit = 63 - block_starts.leading_zeros() as usize;
+        word * 64 + highest_bit
+    }
+
+    // Number of the basic block holding index: block starts at or below it, minus one
+    pub fn block_number(&self, index: usize) -> usize {
+        let (word, bit) = self.to_index(index);
+        let at_or_below_mask = u64::MAX >> (63 - bit);
+        self.starts_before[word] as usize + (self.set[word] & at_or_below_mask).count_ones() as usize - 1
     }
 
     pub fn add(&mut self, index: usize) {

@@ -1,4 +1,5 @@
-use crate::core::{BitMask, Memory, Program, Registers, StartSet};
+use crate::core::{BitMask, Memory, Program, Registers};
+use crate::vm::instructions::opcodes::TRAP;
 use crate::vm::{Vm, VmContext, VmState};
 use std::sync::Arc;
 
@@ -13,10 +14,16 @@ pub struct VmTestBuilder {
 }
 
 impl VmTestBuilder {
-    pub fn new(program_vec: Vec<u8>, bitmask_bytes: &[u8]) -> Self {
+    // Appends a trap so a single-instruction test program passes validation
+    pub fn new(mut program_vec: Vec<u8>, bitmask_bytes: &[u8]) -> Self {
+        let trap_at = program_vec.len();
+        program_vec.push(TRAP);
+        let mut bitmask_bytes = bitmask_bytes.to_vec();
+        bitmask_bytes.resize(bitmask_bytes.len().max(trap_at / 8 + 1), 0);
+        bitmask_bytes[trap_at / 8] |= 1 << (trap_at % 8);
+
         let program = Program::from_vec(program_vec);
-        let program_len = program.len();
-        let bitmask = BitMask::from_bytes(bitmask_bytes, program_len);
+        let bitmask = BitMask::from_bytes(&bitmask_bytes, program.len());
 
         Self {
             program,
@@ -45,15 +52,7 @@ impl VmTestBuilder {
     }
 
     pub fn build(self) -> Vm {
-        let start_set = StartSet::build(&self.program, &self.bitmask);
-
-        let context = Arc::new(VmContext {
-            program: self.program,
-            bitmask: self.bitmask,
-            jump_table: self.jump_table,
-            start_set,
-            tracer: None,
-        });
+        let context = Arc::new(VmContext::new(self.program, self.bitmask, self.jump_table, None).expect("Invalid program"));
 
         let state = VmState::new(self.registers, self.pc, self.gas);
 

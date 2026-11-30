@@ -2,7 +2,6 @@ use crate::{
     core::{consts::PAGE_SIZE, Memory, MemoryError, Permission, Registers},
     deblob,
     vm::{ExecutionResult, StepResult, Vm, VmContext, VmState},
-    StartSet,
 };
 use std::sync::Arc;
 
@@ -29,15 +28,10 @@ impl ChildVmInstance {
     ) -> Result<Self, VmError> {
         let deblob_result = deblob(program_blob).map_err(|_| VmError::InvalidProgramBlob)?;
 
-        let start_set = StartSet::build(&deblob_result.program, &deblob_result.bitmask);
-
-        let context = Arc::new(VmContext {
-            program: deblob_result.program,
-            bitmask: deblob_result.bitmask,
-            jump_table: deblob_result.jump_table,
-            start_set,
-            tracer: None,
-        });
+        let context = Arc::new(
+            VmContext::new(deblob_result.program, deblob_result.bitmask, deblob_result.jump_table, None)
+                .map_err(|_| VmError::InvalidProgramBlob)?,
+        );
 
         let memory = Memory::builder().build();
 

@@ -1,6 +1,8 @@
 pub const ZP: usize = 0x1000; // page size (4KB)
 pub const ZZ: usize = 0x1_0000; // min allowed address (4KB)
 pub const ZI: usize = 0x100_0000; // layout buffer size (16MB)
+pub const ZC: usize = 1 << 25; // max code size in octets
+pub const ZJ: usize = 1 << 24; // max jump table entries
 pub const MAX_ADDR: usize = 0x1_0000_0000; // 4GB
 
 pub const PAGE_SIZE: usize = ZP;
@@ -11,10 +13,8 @@ pub const LAYOUT_BUFFER_SIZE: usize = ZI;
 // Access control: 2 bits per page, 32 pages per 64-bit word
 pub const PAGES_PER_ACCESS_WORD: usize = 32;
 
-pub const GAS_COST: u64 = 1;
-
-pub const TERMINATION_INSTRUCTIONS: [bool; 231] = {
-    let mut arr = [false; 231];
+pub const TERMINATION_INSTRUCTIONS: [bool; 256] = {
+    let mut arr = [false; 256];
 
     // Trap and fallthrough
     arr[0] = true; // trap
@@ -51,5 +51,5 @@ pub const TERMINATION_INSTRUCTIONS: [bool; 231] = {
 };
 
 pub fn is_termination_instruction(opcode: u8) -> bool {
-    unsafe { *TERMINATION_INSTRUCTIONS.get_unchecked(opcode as usize) }
+    TERMINATION_INSTRUCTIONS[opcode as usize]
 }

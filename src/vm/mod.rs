@@ -1,5 +1,7 @@
 pub mod dispatchers;
 pub mod execute_instruction;
+pub mod gas_cost;
+pub mod gas_simulation;
 pub mod instructions;
 pub mod child_instance;
 pub mod memory_wrappers;

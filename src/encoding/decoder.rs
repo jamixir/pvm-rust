@@ -1,3 +1,4 @@
+use crate::core::consts::{ZC, ZJ};
 use crate::core::{BitMask, Program};
 
 #[cfg_attr(feature = "std", derive(thiserror::Error))]
@@ -9,6 +10,8 @@ pub enum DecodeError {
     InvalidIntegerEncoding,
     #[error("Invalid program length")]
     InvalidProgramLength,
+    #[error("Invalid program")]
+    InvalidProgram,
 }
 
 pub struct Deblob {
@@ -22,6 +25,11 @@ pub fn deblob(bin: &[u8]) -> Result<Deblob, DecodeError> {
     let (z, rest) = decode_next_le(rest, 1)?;
     let (prog_len, rest) = decode_next_integer(rest)?;
 
+    // Formula (A.2) v0.8.0, size limits from GP #559
+    if z > 4 || jump_len > ZJ as u64 || prog_len > ZC as u64 {
+        return Err(DecodeError::InvalidProgram);
+    }
+
     let (jump_table, rest) = decode_jump_table(rest, jump_len as usize, z)?;
 
     if rest.len() < prog_len as usize {
@@ -33,6 +41,12 @@ pub fn deblob(bin: &[u8]) -> Result<Deblob, DecodeError> {
 
     let (program_bytes, bitmask_bytes) = rest.split_at(prog_len as usize);
     let program = Program::new(program_bytes);
+
+    // Formula (A.2), (C.9) v0.8.0: exactly |c| bitmask bits, packed into octets with zero padding
+    let padding_bits = bitmask_bytes.last().map_or(0, |&last| last >> (prog_len % 8));
+    if bitmask_bytes.len() != (prog_len as usize).div_ceil(8) || (prog_len % 8 != 0 && padding_bits != 0) {
+        return Err(DecodeError::InvalidProgram);
+    }
 
     let bitmask = BitMask::from_bytes(bitmask_bytes, prog_len as usize);
 

@@ -11,7 +11,7 @@ mod child_instance {
     /// Minimal program that traps (opcode 0) — use when only validity is needed.
     fn encoded_trap_program() -> Vec<u8> {
         let program = [0u8; 4];
-        let bitmask = vec![0xFF; (program.len() + 7) / 8];
+        let bitmask = [0b1111];
         encode_program(&program, &bitmask, &[], 1)
     }
 
@@ -82,15 +82,8 @@ mod child_instance {
         let encoded = encoded_trap_program();
         let mut instance =
             ChildVmInstance::new(1, &encoded, 0, 0, Registers::default()).expect("new");
-        let result = instance.execute();
-        assert!(
-            matches!(
-                result,
-                ExecutionResult::OutOfGas | ExecutionResult::Halt | ExecutionResult::Panic
-            ),
-            "got {:?}",
-            result
-        );
+        assert!(matches!(instance.execute(), ExecutionResult::OutOfGas));
+        assert_eq!(instance.get_state().spent_gas, 0);
     }
 
     #[test]

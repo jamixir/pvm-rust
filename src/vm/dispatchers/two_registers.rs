@@ -1,4 +1,3 @@
-use crate::core::Permission;
 use crate::vm::instructions::opcodes::*;
 use crate::vm::utils::sign_extend;
 use crate::vm::{masks, InstructionResult, Vm};
@@ -12,7 +11,6 @@ pub fn dispatch_two_registers(opcode: u8, vm: &mut Vm) -> InstructionResult {
             vm.state.registers.set(r_d, w_a);
             InstructionResult::Continue
         }
-        SBRK => handle_sbrk(w_a, r_d, vm),
         COUNT_SET_BITS_64 => {
             let result = w_a.count_ones() as u64;
             vm.state.registers.set(r_d, result);
@@ -76,41 +74,6 @@ pub fn dispatch_two_registers(opcode: u8, vm: &mut Vm) -> InstructionResult {
         }
         _ => InstructionResult::Panic,
     }
-}
-
-#[inline(always)]
-fn handle_sbrk(size: u64, r_d: usize, vm: &mut Vm) -> InstructionResult {
-    let memory = vm.memory.as_mut().expect("Memory not available");
-
-    if size == 0 {
-        // Query current heap pointer
-        vm.state
-            .registers
-            .set(r_d, memory.current_heap_pointer as u64);
-        return InstructionResult::Continue;
-    }
-
-    let new_heap_pointer = memory.current_heap_pointer.wrapping_add(size as usize);
-
-    // Check if allocation would exceed heap bounds
-    if new_heap_pointer > memory.max_heap_pointer {
-        // Allocation failed
-        vm.state.registers.set(r_d, 0);
-        return InstructionResult::Continue;
-    }
-
-    let old_heap_pointer = memory.current_heap_pointer;
-
-    // Check if the memory range is writable
-    if !memory.check_access(old_heap_pointer, size as usize, Permission::ReadWrite) {
-        // Set write permissions for the allocated range
-        memory.set_access(old_heap_pointer, size as usize, Permission::ReadWrite);
-    }
-
-    // Update heap pointer and return old pointer
-    memory.current_heap_pointer = new_heap_pointer;
-    vm.state.registers.set(r_d, old_heap_pointer as u64);
-    InstructionResult::Continue
 }
 
 // Formula (A.27) v0.7.0

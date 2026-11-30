@@ -19,7 +19,7 @@ mod tests {
     #[test]
     fn test_empty_jump_table() {
         let program = &[60, 171, 142, 73, 61, 2, 3];
-        let bitmask = &[137];
+        let bitmask = &[0b0000_1001];
         let jump_table: &[usize] = &[];
         let z = 1;
 
@@ -34,7 +34,7 @@ mod tests {
     #[test]
     fn test_jump_table() {
         let program = &[1, 2, 3, 4];
-        let bitmask = &[0xFF];
+        let bitmask = &[0b1111];
         let jump_table: &[usize] = &[10, 20, 30];
         let z = 1;
 
@@ -49,7 +49,7 @@ mod tests {
     #[test]
     fn test_larger_z() {
         let program = &[1, 2, 3, 4];
-        let bitmask = &[0xFF];
+        let bitmask = &[0b1111];
         let jump_table: &[usize] = &[256, 512, 1024]; // requires 2 bytes each
         let z = 2;
 
@@ -63,7 +63,7 @@ mod tests {
     #[test]
     fn test_max_jump_and_program() {
         let program = &[1u8; 100];
-        let bitmask = &[0xAA, 0x55];
+        let bitmask = &[0xAA, 0x55, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
         let jump_table: &[usize] = &[0, 1, 2, 255, 1024];
         let z = 2;
 
@@ -78,7 +78,7 @@ mod tests {
     #[test]
     fn test_trap_bit_set() {
         let program = &[0x01, 0x02, 0x03];
-        let bitmask = &[0b10100000]; // 1 byte
+        let bitmask = &[0b101]; // 1 byte
         let jump_table: &[usize] = &[];
         let z = 1;
 
@@ -94,6 +94,42 @@ mod tests {
             1,
             "Trap bit not set correctly"
         );
+    }
+
+    #[test]
+    fn test_code_size_limit() {
+        use pvm_core::core::consts::ZC;
+        for (len, ok) in [(ZC, true), (ZC + 1, false)] {
+            let encoded = encode_program(&vec![0u8; len], &vec![0u8; len.div_ceil(8)], &[], 1);
+            assert_eq!(deblob(&encoded).is_ok(), ok, "code length {len}");
+        }
+    }
+
+    #[test]
+    fn test_jump_table_size_limit() {
+        use pvm_core::core::consts::ZJ;
+        for (entries, ok) in [(ZJ, true), (ZJ + 1, false)] {
+            let encoded = encode_program(&[0], &[1], &vec![0usize; entries], 1);
+            assert_eq!(deblob(&encoded).is_ok(), ok, "jump table entries {entries}");
+        }
+    }
+
+    #[test]
+    fn test_malformed_bitmask_rejected() {
+        // A.2, C.9: |c| = 9 needs exactly two octets, the 7 padding bits zero
+        let code = [0u8; 9];
+        for bitmask in [&[0xFF, 0x01, 0x00][..], &[0xFF][..], &[0xFF, 0x03][..]] {
+            assert!(deblob(&encode_program(&code, bitmask, &[], 1)).is_err(), "bitmask {bitmask:?}");
+        }
+        assert!(deblob(&encode_program(&code, &[0xFF, 0x01], &[], 1)).is_ok());
+    }
+
+    #[test]
+    fn test_jump_table_entry_size_limit() {
+        for (z, ok) in [(4, true), (5, false)] {
+            let encoded = encode_program(&[0], &[1], &[7], z);
+            assert_eq!(deblob(&encoded).is_ok(), ok, "z = {z}");
+        }
     }
 }
 
@@ -191,4 +227,5 @@ mod bitmask_skip_tests {
         let actual_skips3 = compute_skips(&packed3);
         assert_eq!(expected_skips3, actual_skips3, "Long program trap effect");
     }
+
 }
