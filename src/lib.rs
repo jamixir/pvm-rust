@@ -3,6 +3,7 @@
 pub mod core;
 pub mod encoding;
 pub mod execution;
+pub mod ffi;
 pub mod init;
 pub mod vm;
 
@@ -10,7 +11,7 @@ pub use core::{
     BitMask, Memory, MemoryBuilder, MemoryError, Permission, Program, Registers, StartSet,
 };
 
-pub use vm::{ExecutionResult, InstructionResult, ChildVmInstance, StepResult, Vm, VmContext, VmState};
+pub use vm::{ExecutionResult, InstructionResult, StepResult, Vm, VmContext, VmState};
 
 pub use encoding::{deblob, encode_program, Deblob, DecodeError};
 

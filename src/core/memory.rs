@@ -9,17 +9,6 @@ pub enum Permission {
     ReadWrite = 0b11,
 }
 
-impl From<u8> for Permission {
-    fn from(value: u8) -> Self {
-        match value {
-            0b00 => Permission::None,
-            0b01 => Permission::Read,
-            0b11 => Permission::ReadWrite,
-            _ => Permission::None,
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum MemoryError {
     Fault { page_addr: usize },
@@ -67,8 +56,12 @@ impl Memory {
         }
     }
 
+    // An empty range is always accessible, whatever the address
     #[inline(always)]
     pub fn read(&self, addr: usize, len: usize) -> Result<&[u8], MemoryError> {
+        if len == 0 {
+            return Ok(&[]);
+        }
         match self.first_inaccessible_page(addr, len, Permission::Read) {
             None => Ok(&self.mmap[addr..addr + len]),
             Some(page) => Err(Self::access_error(page)),
@@ -77,6 +70,9 @@ impl Memory {
 
     #[inline(always)]
     pub fn write(&mut self, addr: usize, data: &[u8]) -> Result<(), MemoryError> {
+        if data.is_empty() {
+            return Ok(());
+        }
         match self.first_inaccessible_page(addr, data.len(), Permission::ReadWrite) {
             None => Ok(self.mmap[addr..addr + data.len()].copy_from_slice(data)),
             Some(page) => Err(Self::access_error(page)),
@@ -119,24 +115,23 @@ impl Memory {
         })
     }
 
+    // A range past the access table panics instead of writing past it
     #[inline]
     pub fn set_access(&mut self, addr: usize, len: usize, permission: Permission) {
         let start_page = addr >> 12;
-        let end_page = (addr + len).div_ceil(PAGE_SIZE);
+        let end_page = addr.saturating_add(len).div_ceil(PAGE_SIZE);
         let permission_bits = permission as u64;
 
-        unsafe {
-            for page in start_page..end_page {
-                let entry_idx = page >> 5; // (page / 32)
-                let bit_offset = (page & 31) << 1; // (page % 32) * 2
-                let mask = 0b11u64 << bit_offset;
-                let entry = self.access.get_unchecked_mut(entry_idx);
-                // Clear the 2 bits for this page
-                *entry &= !mask;
-                // Set the new permissions
-                *entry |= permission_bits << bit_offset;
-            }
+        for page in start_page..end_page {
+            let bit_offset = (page & 31) << 1; // (page % 32) * 2
+            let entry = &mut self.access[page >> 5]; // (page / 32)
+            *entry = (*entry & !(0b11u64 << bit_offset)) | (permission_bits << bit_offset);
         }
+    }
+
+    // pages host call v0.8.0: zeroes whatever the access
+    pub fn zero(&mut self, addr: usize, len: usize) {
+        self.mmap[addr..addr + len].fill(0);
     }
 }
 

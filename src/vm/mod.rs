@@ -3,7 +3,6 @@ pub mod execute_instruction;
 pub mod gas_cost;
 pub mod gas_simulation;
 pub mod instructions;
-pub mod child_instance;
 pub mod memory_wrappers;
 pub mod single_step;
 pub mod test_builder;
@@ -14,6 +13,5 @@ pub mod vm;
 
 pub use dispatchers::*;
 pub use instructions::*;
-pub use child_instance::*;
 pub use types::*;
 pub use vm::*;
