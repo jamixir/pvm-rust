@@ -74,9 +74,9 @@ fn run(test: &Value) -> Vec<String> {
         if step.get("run").is_some() {
             if matches!(result, Some((PVM_EXIT_HOST, _))) {
                 // Psi_H: the caller moves pc past the ecalli
-                let mut next = 0;
-                unsafe { pvm_next_pc(vm, &mut next) };
-                unsafe { pvm_pc_set(vm, next) };
+                let mut regs = [0u64; 13];
+                unsafe { pvm_registers_get(vm, &mut regs) };
+                assert_eq!(unsafe { pvm_host_return(vm, pvm_gas_get(vm), &regs) }, PVM_OK);
             }
             let (mut reason, mut arg) = (0, 0);
             assert_eq!(unsafe { pvm_run(vm, &mut reason, &mut arg) }, PVM_OK);
@@ -90,8 +90,9 @@ fn run(test: &Value) -> Vec<String> {
                 }
             };
             check("status", expected["status"].as_str().unwrap().into(), status(reason).into());
-            let (mut gas, mut pc, mut regs) = (0, 0, [0u64; 13]);
-            unsafe { (pvm_gas_get(vm, &mut gas), pvm_pc_get(vm, &mut pc), pvm_registers_get(vm, &mut regs)) };
+            let mut regs = [0u64; 13];
+            let (gas, pc) = unsafe { (pvm_gas_get(vm), pvm_pc_get(vm)) };
+            unsafe { pvm_registers_get(vm, &mut regs) };
             check("gas", expected["gas"].to_string(), gas.to_string());
             check("regs", expected["regs"].to_string(), format!("{regs:?}").replace(' ', ""));
             // GP sets pc to 0 on halt and panic; the vectors keep the exit pc

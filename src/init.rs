@@ -14,10 +14,14 @@ pub struct ProgramSegments<'a> {
     pub code: &'a [u8],
 }
 
+// Formula (A.41) v0.8.0: Y, args up to Z_I bytes
 pub fn initialize_program(
     linked_program: &[u8],
     args: &[u8],
 ) -> Option<(Vec<u8>, Registers, Memory)> {
+    if args.len() > crate::core::consts::ZI {
+        return None;
+    }
     let program_segments = parse_program_segments(linked_program).ok()?;
     let registers = create_initial_registers(args.len());
     let memory = construct_memory(&program_segments, args);
@@ -55,7 +59,8 @@ pub fn parse_program_segments<'a>(program: &'a [u8]) -> Result<ProgramSegments<'
 
     offset += 4;
 
-    if program.len() < c_size + offset {
+    // Formula (A.41) v0.8.0: no bytes after the code
+    if program.len() != c_size + offset {
         return Err(InitializeProgramError::InvalidProgram);
     }
     let c = &program[offset..offset + c_size];

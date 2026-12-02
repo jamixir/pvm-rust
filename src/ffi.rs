@@ -1,9 +1,11 @@
 #![allow(clippy::missing_safety_doc)] // the contract is include/pvm.h
 
-// C interface, see include/pvm.h. Every entry point runs under catch_unwind.
+// The C interface in include/pvm.h
 use crate::core::consts::{MEMORY_SIZE, PAGE_SIZE};
 use crate::core::{Memory, Permission, Registers};
 use crate::encoding::deblob;
+use crate::init::initialize_program;
+use crate::vm::instructions::opcodes::ECALLI;
 use crate::vm::tracer::Tracer;
 use crate::vm::{ExecutionResult, Vm, VmContext, VmState};
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -29,15 +31,15 @@ pub const PVM_ACCESS_NONE: u32 = 0;
 pub const PVM_ACCESS_READ: u32 = 1;
 pub const PVM_ACCESS_READ_WRITE: u32 = 3;
 
-// A handle may move between threads; calls on one handle never overlap
+// A handle may move between threads
 const _: fn() = || {
     fn send<T: Send>() {}
     send::<Vm>();
 };
-// pc, addresses and lengths are u64 in C and usize here
+// C passes u64, Rust indexes with usize
 const _: () = assert!(usize::BITS == 64);
 
-// A Rust panic is PVM_ERR_INTERNAL, never a guest exit; None (a NULL or bad argument) is PVM_ERR_BAD_ARG
+// A panic becomes PVM_ERR_INTERNAL, None becomes PVM_ERR_BAD_ARG
 fn guard(f: impl FnOnce() -> Option<PvmStatus>) -> PvmStatus {
     catch_unwind(AssertUnwindSafe(f)).map_or(PVM_ERR_INTERNAL, |s| s.unwrap_or(PVM_ERR_BAD_ARG))
 }
@@ -50,7 +52,7 @@ fn ram_mut(vm: &mut Vm) -> &mut Memory {
     vm.memory.as_mut().expect("a handle always owns its ram")
 }
 
-// Pages page..page+count must lie in the 2^32 / Z_P pages of ram; returns bytes
+// A page range as bytes, if it fits in ram
 fn pages(page: u64, count: u64) -> Option<(usize, usize)> {
     let end = page.checked_add(count)?;
     (end <= (MEMORY_SIZE / PAGE_SIZE) as u64)
@@ -66,8 +68,41 @@ fn permission(mode: u32) -> Option<Permission> {
     }
 }
 
-// Formula (A.2) v0.8.0: deblob(p, ı): v_blob and v_inst.
-// Zero registers, no gas, empty ram, gas-charged flag clear
+// A C buffer; NULL is fine when empty
+unsafe fn bytes<'a>(p: *const u8, len: u64) -> Option<&'a [u8]> {
+    match len {
+        0 => Some(&[]),
+        _ if p.is_null() => None,
+        _ => Some(slice::from_raw_parts(p, len as usize)),
+    }
+}
+
+// Formula (A.2) v0.8.0: deblob, then a machine
+fn machine(code: &[u8], pc: u64, registers: Registers, gas: u64, ram: Memory) -> Option<Box<Vm>> {
+    let pc = pc as usize;
+    let mut context = deblob(code)
+        .ok()
+        .and_then(|d| VmContext::new(d.program, d.bitmask, d.jump_table, None).ok())
+        .filter(|c| pc < c.program.len() && c.bitmask.is_set(pc))?;
+    // After the checks, so a rejected blob writes no trace
+    context.tracer = std::env::var("PVM_TRACE")
+        .is_ok_and(|v| v == "true")
+        .then(Tracer::new);
+    let state = VmState::new(registers, pc, gas);
+    Some(Box::new(Vm::new(Arc::new(context), state, Some(ram))))
+}
+
+fn publish(out: &mut *mut Vm, vm: Option<Box<Vm>>) -> PvmStatus {
+    match vm {
+        Some(vm) => {
+            *out = Box::into_raw(vm);
+            PVM_OK
+        }
+        None => PVM_INVALID_PROGRAM,
+    }
+}
+
+// Zero registers, no gas, no ram
 #[no_mangle]
 pub unsafe extern "C" fn pvm_new(
     blob: *const u8,
@@ -77,27 +112,30 @@ pub unsafe extern "C" fn pvm_new(
 ) -> PvmStatus {
     guard(|| {
         let out = out.as_mut()?;
-        let blob = match len {
-            0 => &[][..],
-            _ if blob.is_null() => return None,
-            _ => slice::from_raw_parts(blob, len as usize),
-        };
-        let pc = pc as usize;
-        let Some(mut context) = deblob(blob)
-            .ok()
-            .and_then(|d| VmContext::new(d.program, d.bitmask, d.jump_table, None).ok())
-            .filter(|c| pc < c.program.len() && c.bitmask.is_set(pc))
-        else {
-            return Some(PVM_INVALID_PROGRAM);
-        };
-        // Set after the checks, so a rejected blob leaves no trace file
-        context.tracer = std::env::var("PVM_TRACE")
-            .is_ok_and(|v| v == "true")
-            .then(Tracer::new);
-        let state = VmState::new(Registers::default(), pc, 0);
-        let vm = Vm::new(Arc::new(context), state, Some(Memory::builder().build()));
-        *out = Box::into_raw(Box::new(vm));
-        Some(PVM_OK)
+        let blob = bytes(blob, len)?;
+        let vm = machine(blob, pc, Registers::default(), 0, Memory::builder().build());
+        Some(publish(out, vm))
+    })
+}
+
+// Formula (A.41) v0.8.0: Y
+#[no_mangle]
+pub unsafe extern "C" fn pvm_new_standard(
+    blob: *const u8,
+    len: u64,
+    args: *const u8,
+    args_len: u64,
+    pc: u64,
+    gas: u64,
+    out: *mut *mut Vm,
+) -> PvmStatus {
+    guard(|| {
+        let out = out.as_mut()?;
+        let blob = bytes(blob, len)?;
+        let args = bytes(args, args_len)?;
+        let vm = initialize_program(blob, args)
+            .and_then(|(code, registers, ram)| machine(&code, pc, registers, gas, ram));
+        Some(publish(out, vm))
     })
 }
 
@@ -108,7 +146,7 @@ pub unsafe extern "C" fn pvm_free(vm: *mut Vm) {
     }
 }
 
-// Formula (A.1) v0.8.0: Psi. Formula (A.38) v0.8.0: Psi_H moves pc past the ecalli, not Psi
+// Formula (A.1) v0.8.0: Psi
 #[no_mangle]
 pub unsafe extern "C" fn pvm_run(vm: *mut Vm, reason: *mut u32, arg: *mut u64) -> PvmStatus {
     guard(|| {
@@ -124,13 +162,13 @@ pub unsafe extern "C" fn pvm_run(vm: *mut Vm, reason: *mut u32, arg: *mut u64) -
     })
 }
 
+// Getters give 0 for NULL
 #[no_mangle]
-pub unsafe extern "C" fn pvm_registers_get(vm: *const Vm, out: *mut [u64; 13]) -> PvmStatus {
-    guard(|| {
-        let vm = vm.as_ref()?;
-        *out.as_mut()? = vm.state.registers.data;
+pub unsafe extern "C" fn pvm_registers_get(vm: *const Vm, out: *mut [u64; 13]) {
+    let _ = guard(|| {
+        *out.as_mut()? = vm.as_ref()?.state.registers.data;
         Some(PVM_OK)
-    })
+    });
 }
 
 // `in` is a Rust keyword
@@ -144,15 +182,12 @@ pub unsafe extern "C" fn pvm_registers_set(vm: *mut Vm, regs: *const [u64; 13]) 
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn pvm_gas_get(vm: *const Vm, out: *mut u64) -> PvmStatus {
-    guard(|| {
-        let state = &vm.as_ref()?.state;
-        *out.as_mut()? = state.initial_gas.saturating_sub(state.spent_gas);
-        Some(PVM_OK)
-    })
+pub unsafe extern "C" fn pvm_gas_get(vm: *const Vm) -> u64 {
+    vm.as_ref()
+        .map_or(0, |vm| vm.state.initial_gas.saturating_sub(vm.state.spent_gas))
 }
 
-// Formula (A.38) v0.8.0: Psi_H passes the gas-charged flag through, so it is kept
+// Formula (A.38) v0.8.0: keeps the gas-charged flag
 #[no_mangle]
 pub unsafe extern "C" fn pvm_gas_set(vm: *mut Vm, gas: u64) -> PvmStatus {
     guard(|| {
@@ -164,38 +199,36 @@ pub unsafe extern "C" fn pvm_gas_set(vm: *mut Vm, gas: u64) -> PvmStatus {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn pvm_pc_get(vm: *const Vm, out: *mut u64) -> PvmStatus {
-    guard(|| {
-        let vm = vm.as_ref()?;
-        *out.as_mut()? = vm.state.pc as u64;
-        Some(PVM_OK)
-    })
+pub unsafe extern "C" fn pvm_pc_get(vm: *const Vm) -> u64 {
+    vm.as_ref().map_or(0, |vm| vm.state.pc as u64)
 }
 
-// Any value; Psi panics on a pc that does not start an instruction
+// Formula (A.38) v0.8.0: continue after a host call
 #[no_mangle]
-pub unsafe extern "C" fn pvm_pc_set(vm: *mut Vm, pc: u64) -> PvmStatus {
+pub unsafe extern "C" fn pvm_host_return(
+    vm: *mut Vm,
+    gas: u64,
+    regs: *const [u64; 13],
+) -> PvmStatus {
     guard(|| {
-        vm.as_mut()?.state.pc = pc as usize;
-        Some(PVM_OK)
-    })
-}
-
-// Formula (A.38) v0.8.0: pc + 1 + skip(pc), so hosts never decode instructions
-#[no_mangle]
-pub unsafe extern "C" fn pvm_next_pc(vm: *const Vm, out: *mut u64) -> PvmStatus {
-    guard(|| {
-        let vm = vm.as_ref()?;
+        let vm = vm.as_mut()?;
+        let regs = *regs.as_ref()?;
         let pc = vm.state.pc;
-        let next = pc.checked_add(1).map_or(usize::MAX, |p| {
-            p.saturating_add(vm.context.bitmask.skip(pc))
-        });
-        *out.as_mut()? = next as u64;
+        let on_ecalli = pc < vm.context.program.len()
+            && vm.context.bitmask.is_set(pc)
+            && vm.context.program[pc] == ECALLI;
+        if !on_ecalli {
+            return None;
+        }
+        vm.state.registers.data = regs;
+        vm.state.initial_gas = gas;
+        vm.state.spent_gas = 0;
+        vm.state.pc = vm.context.bitmask.next_instruction(pc);
         Some(PVM_OK)
     })
 }
 
-// Host access, no mod 2^32 wrap
+// All or nothing, no wrap at 2^32
 #[no_mangle]
 pub unsafe extern "C" fn pvm_read(vm: *const Vm, addr: u64, buf: *mut u8, len: u64) -> PvmStatus {
     guard(|| {
@@ -206,7 +239,7 @@ pub unsafe extern "C" fn pvm_read(vm: *const Vm, addr: u64, buf: *mut u8, len: u
         if buf.is_null() {
             return None;
         }
-        // The access check bounds len to ram before buf is used
+        // read() checks len against ram before buf is touched
         let Ok(src) = ram(vm).read(addr as usize, len as usize) else {
             return Some(PVM_INACCESSIBLE);
         };
@@ -235,7 +268,7 @@ pub unsafe extern "C" fn pvm_write(vm: *mut Vm, addr: u64, buf: *const u8, len: 
     })
 }
 
-// Is every byte of addr..addr+len readable (mode read) or writable (mode read_write)
+// Is every byte readable or writable
 #[no_mangle]
 pub unsafe extern "C" fn pvm_check_access(
     vm: *const Vm,
@@ -257,7 +290,7 @@ pub unsafe extern "C" fn pvm_check_access(
     })
 }
 
-// Pages, keeps their contents
+// Keeps the contents
 #[no_mangle]
 pub unsafe extern "C" fn pvm_set_access(
     vm: *mut Vm,
@@ -274,7 +307,7 @@ pub unsafe extern "C" fn pvm_set_access(
     })
 }
 
-// pages host call v0.8.0: zeroes whatever the access, and keeps it
+// pages host call v0.8.0: zeroes, keeps the access
 #[no_mangle]
 pub unsafe extern "C" fn pvm_zero(vm: *mut Vm, page: u64, count: u64) -> PvmStatus {
     guard(|| {

@@ -25,16 +25,18 @@ int main(void) {
 
     CHECK(pvm_gas_set(vm, 1000) == PVM_OK);
     CHECK(pvm_run(vm, &reason, &arg) == PVM_OK && reason == PVM_EXIT_HOST && arg == 0);
-    CHECK(pvm_pc_get(vm, &word) == PVM_OK && word == 0);
-    CHECK(pvm_next_pc(vm, &word) == PVM_OK && word == 2);
-    CHECK(pvm_pc_set(vm, word) == PVM_OK);
-    CHECK(pvm_gas_get(vm, &word) == PVM_OK && word > 0 && word < 1000);
+    CHECK(pvm_pc_get(vm) == 0);
+    word = pvm_gas_get(vm);
+    CHECK(word > 0 && word < 1000);
+    pvm_registers_get(vm, regs);
+    CHECK(pvm_host_return(vm, word, regs) == PVM_OK && pvm_pc_get(vm) == 2);
     CHECK(pvm_run(vm, &reason, &arg) == PVM_OK && reason == PVM_EXIT_PANIC && arg == 0);
-    CHECK(pvm_pc_get(vm, &word) == PVM_OK && word == 0);
+    CHECK(pvm_pc_get(vm) == 0);
 
     for (int i = 0; i < 13; i++) regs[i] = 0x1000000000ull * (uint64_t)(i + 1) + 7;
     CHECK(pvm_registers_set(vm, regs) == PVM_OK);
-    CHECK(pvm_registers_get(vm, back) == PVM_OK && memcmp(regs, back, sizeof regs) == 0);
+    pvm_registers_get(vm, back);
+    CHECK(memcmp(regs, back, sizeof regs) == 0);
 
     CHECK(pvm_set_access(vm, 16, 1, PVM_ACCESS_READ_WRITE) == PVM_OK);
     CHECK(pvm_write(vm, 0x10002, buf, sizeof buf) == PVM_OK);
@@ -48,8 +50,18 @@ int main(void) {
     CHECK(pvm_read(vm, 0x10002, NULL, sizeof out) == PVM_ERR_BAD_ARG);
     CHECK(pvm_set_access(vm, 16, 1, 2) == PVM_ERR_BAD_ARG);
 
-    CHECK(pvm_gas_get(NULL, &word) == PVM_ERR_BAD_ARG);
+    CHECK(pvm_gas_get(NULL) == 0);
     CHECK(pvm_run(NULL, &reason, &arg) == PVM_ERR_BAD_ARG);
+    pvm_free(vm);
+
+    /* Y: E3(|o|)=0 E3(|w|)=0 E2(z)=0 E3(s)=0 E4(|c|)=7, then the blob above; args "ab" */
+    const uint8_t standard[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 1, 3, 10, 0, 0, 0x05};
+    const uint8_t args[] = {'a', 'b'};
+    CHECK(pvm_new_standard(standard, sizeof standard, args, sizeof args, 0, 1000, &vm) == PVM_OK);
+    pvm_registers_get(vm, back);
+    CHECK(back[7] == 0xFEFF0000ull && back[8] == 2);
+    CHECK(pvm_read(vm, 0xFEFF0000ull, out, 2) == PVM_OK && out[0] == 'a' && out[1] == 'b');
+    CHECK(pvm_new_standard(standard, sizeof standard - 1, NULL, 0, 0, 1000, &bad) == PVM_INVALID_PROGRAM);
     pvm_free(vm);
 
     CHECK(pvm_new(blob, sizeof blob, 0, &vm) == PVM_OK);
