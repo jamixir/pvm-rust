@@ -13,6 +13,11 @@ pub struct Tracer {
 }
 
 impl Tracer {
+    // A debugging option of this PVM, not part of the C interface: PVM_TRACE=true
+    pub fn from_env() -> Option<Self> {
+        std::env::var("PVM_TRACE").is_ok_and(|v| v == "true").then(Self::new)
+    }
+
     pub fn new() -> Self {
         let timestamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
