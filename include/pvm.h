@@ -11,7 +11,6 @@
 #ifndef PVM_H
 #define PVM_H
 
-#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus

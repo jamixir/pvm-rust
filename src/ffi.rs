@@ -85,9 +85,7 @@ fn machine(code: &[u8], pc: u64, registers: Registers, gas: u64, ram: Memory) ->
         .and_then(|d| VmContext::new(d.program, d.bitmask, d.jump_table, None).ok())
         .filter(|c| pc < c.program.len() && c.bitmask.is_set(pc))?;
     // After the checks, so a rejected blob writes no trace
-    context.tracer = std::env::var("PVM_TRACE")
-        .is_ok_and(|v| v == "true")
-        .then(Tracer::new);
+    context.tracer = Tracer::from_env();
     let state = VmState::new(registers, pc, gas);
     Some(Box::new(Vm::new(Arc::new(context), state, Some(ram))))
 }

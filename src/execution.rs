@@ -5,7 +5,6 @@ use crate::{
     vm::{ExecutionResult, Vm, VmContext, VmState},
 };
 use std::sync::Arc;
-use std::env;
 use crate::vm::tracer::Tracer;
 
 #[derive(Debug)]
@@ -28,11 +27,7 @@ pub fn execute_linked(
         Err(_) => return None,
     };
 
-    let tracer = if env::var("PVM_TRACE").map(|v| v == "true").unwrap_or(false) {
-        Some(Tracer::new())
-    } else {
-        None
-    };
+    let tracer = Tracer::from_env();
 
     let context = Arc::new(VmContext::new(deblob_result.program, deblob_result.bitmask, deblob_result.jump_table, tracer).ok()?);
 
@@ -59,11 +54,7 @@ pub fn execute_disassembled(
 ) -> ExecutionOutput {
     let deblob_result = deblob(code).expect("Failed to decode program");
 
-    let tracer = if env::var("PVM_TRACE").map(|v| v == "true").unwrap_or(false) {
-        Some(Tracer::new())
-    } else {
-        None
-    };
+    let tracer = Tracer::from_env();
 
     let context = Arc::new(
         VmContext::new(deblob_result.program, deblob_result.bitmask, deblob_result.jump_table, tracer).expect("Invalid program"),
