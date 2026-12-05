@@ -41,6 +41,16 @@ fn overlapping_destination_takes_fewer_decode_slots() {
 }
 
 #[test]
+fn three_register_destination_ignores_the_high_nibble() {
+    // add_64 r7 = r8 + r9, written as 0x17
+    assert_eq!(cost(&[ADD_64, 0x98, 0x17, TRAP], &[0, 3]).dst, regs(&[7]));
+    // add_64 r8 = r8 + r9, written as 0x18
+    assert_eq!(cost(&[ADD_64, 0x98, 0x18, TRAP], &[0, 3]).decode_slots, 1);
+    // 0xFD: 13 clamps to r12
+    assert_eq!(cost(&[ADD_64, 0x98, 0xFD, TRAP], &[0, 3]).dst, regs(&[12]));
+}
+
+#[test]
 fn cmov_reads_its_destination() {
     // cmov_iz r7 = r8 if r9 == 0
     let c = cost(&[CMOV_IZ, 0x98, 7, TRAP], &[0, 3]);

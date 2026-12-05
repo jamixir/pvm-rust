@@ -180,9 +180,9 @@ fn byte(program: &Program, i: usize) -> u8 {
 fn operand_regs(program: &Program, pc: usize) -> [u8; 3] {
     let lo = (byte(program, pc + 1) & 15).min(12);
     let hi = (byte(program, pc + 1) >> 4).min(12);
-    let b2 = byte(program, pc + 2).min(12);
+    let b2 = (byte(program, pc + 2) & 15).min(12);
     match get_category(byte(program, pc)) {
-        // Formula (A.35) v0.8.0
+        // Formula (A.35) v0.8.1
         InstructionCategory::ThreeRegisters => [lo, hi, b2],
         // Formula (A.31) v0.8.0
         InstructionCategory::TwoRegisters => [hi, 0, lo],

@@ -16,6 +16,12 @@ fn dependent_adds_cost_three() {
 }
 
 #[test]
+fn dependency_follows_the_masked_destination() {
+    // add_64 r7 = r8 + r9, written as 0x17; add_64 r8 = r7 + r9; trap
+    assert_eq!(cost_at(&[0, 0, 7, 200, 152, 0x17, 200, 151, 8, 0, 73], 0), 3);
+}
+
+#[test]
 fn independent_adds_cost_two() {
     // add_64 r7 = r8 + r9; add_64 r8 = r8 + r9; trap
     assert_eq!(cost_at(&[0, 0, 7, 200, 152, 7, 200, 152, 8, 0, 73], 0), 2);

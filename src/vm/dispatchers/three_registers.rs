@@ -282,6 +282,7 @@ pub fn dispatch_three_registers(opcode: u8, vm: &mut Vm) -> InstructionResult {
     }
 }
 
+// Formula (A.35) v0.8.1
 #[inline(always)]
 fn get_three_registers_params(vm: &Vm) -> (u64, u64, usize) {
     let program = &vm.context.program;
@@ -292,7 +293,7 @@ fn get_three_registers_params(vm: &Vm) -> (u64, u64, usize) {
 
     let r_a = (byte1 & 15).min(12) as usize;
     let r_b = (byte1 >> 4).min(12) as usize;
-    let r_d = byte2.min(12) as usize;
+    let r_d = (byte2 & 15).min(12) as usize;
 
     let w_a = vm.state.registers.get(r_a);
     let w_b = vm.state.registers.get(r_b);
