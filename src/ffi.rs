@@ -77,7 +77,7 @@ unsafe fn bytes<'a>(p: *const u8, len: u64) -> Option<&'a [u8]> {
     }
 }
 
-// Formula (A.2) v0.8.0: deblob, then a machine
+// Formula (A.2) v0.8.1: deblob, then a machine
 fn machine(code: &[u8], pc: u64, registers: Registers, gas: u64, ram: Memory) -> Option<Box<Vm>> {
     let pc = pc as usize;
     let mut context = deblob(code)
@@ -116,7 +116,7 @@ pub unsafe extern "C" fn pvm_new(
     })
 }
 
-// Formula (A.41) v0.8.0: Y
+// Formula (A.41) v0.8.1: Y
 #[no_mangle]
 pub unsafe extern "C" fn pvm_new_standard(
     blob: *const u8,
@@ -144,7 +144,7 @@ pub unsafe extern "C" fn pvm_free(vm: *mut Vm) {
     }
 }
 
-// Formula (A.1) v0.8.0: Psi
+// Formula (A.1) v0.8.1: Psi
 #[no_mangle]
 pub unsafe extern "C" fn pvm_run(vm: *mut Vm, reason: *mut u32, arg: *mut u64) -> PvmStatus {
     guard(|| {
@@ -185,7 +185,7 @@ pub unsafe extern "C" fn pvm_gas_get(vm: *const Vm) -> u64 {
         .map_or(0, |vm| vm.state.initial_gas.saturating_sub(vm.state.spent_gas))
 }
 
-// Formula (A.38) v0.8.0: keeps the gas-charged flag
+// Formula (A.38) v0.8.1: keeps the gas-charged flag
 #[no_mangle]
 pub unsafe extern "C" fn pvm_gas_set(vm: *mut Vm, gas: u64) -> PvmStatus {
     guard(|| {
@@ -201,7 +201,7 @@ pub unsafe extern "C" fn pvm_pc_get(vm: *const Vm) -> u64 {
     vm.as_ref().map_or(0, |vm| vm.state.pc as u64)
 }
 
-// Formula (A.38) v0.8.0: continue after a host call
+// Formula (A.38) v0.8.1: continue after a host call
 #[no_mangle]
 pub unsafe extern "C" fn pvm_host_return(
     vm: *mut Vm,
@@ -305,7 +305,7 @@ pub unsafe extern "C" fn pvm_set_access(
     })
 }
 
-// pages host call v0.8.0: zeroes, keeps the access
+// pages host call v0.8.1: zeroes, keeps the access
 #[no_mangle]
 pub unsafe extern "C" fn pvm_zero(vm: *mut Vm, page: u64, count: u64) -> PvmStatus {
     guard(|| {

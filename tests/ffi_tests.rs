@@ -66,7 +66,7 @@ fn write(vm: *mut Vm, addr: u64, buf: &[u8]) -> PvmStatus {
     unsafe { pvm_write(vm, addr, buf.as_ptr(), buf.len() as u64) }
 }
 
-// Formula (A.2) v0.8.0: v_blob and v_inst
+// Formula (A.2) v0.8.1: v_blob and v_inst
 #[test]
 fn new_checks_the_blob_and_the_entry_pc() {
     let vm = new(&host_then_trap(), 0);
@@ -96,7 +96,7 @@ fn new_checks_the_blob_and_the_entry_pc() {
     assert_eq!(out, sentinel);
 }
 
-// Formula (A.38) v0.8.0: Psi stops on the ecalli, the host moves pc. GP #588: halt and panic recharge
+// Formula (A.38) v0.8.1: Psi stops on the ecalli, the host moves pc. GP #588: halt and panic recharge
 #[test]
 fn host_call_resumes_without_charging_the_block_twice() {
     let vm = new(&host_then_trap(), 0);
@@ -128,7 +128,7 @@ fn a_host_call_that_does_not_continue_leaves_pc_on_the_ecalli() {
     unsafe { pvm_free(vm) };
 }
 
-// Formula (A.1) v0.8.0: a fault is resumed after the host fixes ram
+// Formula (A.1) v0.8.1: a fault is resumed after the host fixes ram
 #[test]
 fn fault_then_resume_after_mapping_the_page() {
     let vm = new(&store_then_trap(), 0);
@@ -148,7 +148,7 @@ fn fault_then_resume_after_mapping_the_page() {
     unsafe { pvm_free(vm) };
 }
 
-// Formula (A.1) v0.8.0: out of gas is resumed after the host adds gas
+// Formula (A.1) v0.8.1: out of gas is resumed after the host adds gas
 #[test]
 fn out_of_gas_then_resume_after_adding_gas() {
     let vm = new(&host_then_trap(), 0);
@@ -195,7 +195,7 @@ fn ram_access_modes() {
     assert_eq!(write(vm, 0x10000, &[9; 4]), PVM_INACCESSIBLE);
     assert_eq!(read(vm, 0x10000, &mut buf), PVM_INACCESSIBLE);
 
-    // Formula (A.9) v0.8.0: below 2^16 is never accessible
+    // Formula (A.9) v0.8.1: below 2^16 is never accessible
     assert_eq!(set_access(vm, 0, 16, PVM_ACCESS_READ_WRITE), PVM_OK);
     assert_eq!(write(vm, 0xFFFE, &[0; 1]), PVM_INACCESSIBLE);
     assert_eq!(read(vm, 0, &mut buf), PVM_INACCESSIBLE);
@@ -279,7 +279,7 @@ fn memory_set_access_past_the_table_panics() {
         .set_access(1 << 33, 4096, Permission::ReadWrite);
 }
 
-// pages host call v0.8.0: zeroes whatever the access
+// pages host call v0.8.1: zeroes whatever the access
 #[test]
 fn zero_keeps_access_and_ignores_it() {
     let vm = new(&host_then_trap(), 0);
@@ -340,7 +340,7 @@ fn null_handle_is_bad_arg() {
     }
 }
 
-// Formula (A.38) v0.8.0: host_return needs pc on an ecalli
+// Formula (A.38) v0.8.1: host_return needs pc on an ecalli
 #[test]
 fn host_return_needs_pc_on_an_ecalli() {
     let vm = new(&store_then_trap(), 0);
@@ -364,8 +364,13 @@ fn a_handle_moves_between_threads() {
     unsafe { pvm_free(vm as *mut Vm) };
 }
 
-// E3(|o|) E3(|w|) E2(z) E3(s) o w E4(|c|) c, the standard program blob of Y (A.41)
+// A JAM blob of Y (A.42) with no metadata: E(↕[]) = [0]
 fn standard(o: &[u8], w: &[u8], z: u16, s: u32, c: &[u8]) -> Vec<u8> {
+    [&[0][..], &segments(o, w, z, s, c)].concat()
+}
+
+// E3(|o|) E3(|w|) E2(z) E3(s) o w E4(|c|) c, what follows the metadata in a JAM blob (A.42)
+fn segments(o: &[u8], w: &[u8], z: u16, s: u32, c: &[u8]) -> Vec<u8> {
     let mut p = Vec::new();
     p.extend(&(o.len() as u32).to_le_bytes()[..3]);
     p.extend(&(w.len() as u32).to_le_bytes()[..3]);
@@ -482,6 +487,31 @@ fn new_standard_rejects_what_y_rejects() {
     assert_eq!(registers(vm)[8], 1 << 24);
     unsafe { pvm_free(vm) };
     assert_eq!(new_standard(&blob, &big, 0, 1).0, PVM_INVALID_PROGRAM);
+}
+
+// Formula (A.42) v0.8.1: Y skips E(↕m) and drops m
+#[test]
+fn new_standard_skips_the_metadata() {
+    let blob = [&[3, 0xAA, 0xBB, 0xCC][..], &segments(&[], &[], 0, 0, &host_then_trap())].concat();
+    let (status, vm) = new_standard(&blob, &[], 0, 1000);
+    assert_eq!(status, PVM_OK);
+    assert_eq!(run(vm), (PVM_EXIT_HOST, 0));
+    unsafe { pvm_free(vm) };
+}
+
+#[test]
+fn new_standard_rejects_a_malformed_metadata_length() {
+    let rest = segments(&[], &[], 0, 0, &host_then_trap());
+    let len = rest.len() as u8;
+    // m takes all of the rest, or runs past the end
+    let all = [&[len][..], &rest].concat();
+    let past_end = [&[len + 1][..], &rest].concat();
+    // E(0) = [0] and E(3) = [3], so these long forms encode no natural
+    let non_canonical = [&[0x80, 0][..], &rest].concat();
+    let non_canonical_8 = [&[0xFF, 3, 0, 0, 0, 0, 0, 0, 0, 0xAA, 0xBB, 0xCC][..], &rest].concat();
+    for blob in [vec![], all, past_end, non_canonical, non_canonical_8] {
+        assert_eq!(new_standard(&blob, &[], 0, 1).0, PVM_INVALID_PROGRAM);
+    }
 }
 
 #[test]

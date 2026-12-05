@@ -25,7 +25,7 @@ pub fn deblob(bin: &[u8]) -> Result<Deblob, DecodeError> {
     let (z, rest) = decode_next_le(rest, 1)?;
     let (prog_len, rest) = decode_next_integer(rest)?;
 
-    // Formula (A.2) v0.8.0, size limits from GP #559
+    // Formula (A.2) v0.8.1, size limits from GP #559
     if z > 4 || jump_len > ZJ as u64 || prog_len > ZC as u64 {
         return Err(DecodeError::InvalidProgram);
     }
@@ -42,7 +42,7 @@ pub fn deblob(bin: &[u8]) -> Result<Deblob, DecodeError> {
     let (program_bytes, bitmask_bytes) = rest.split_at(prog_len as usize);
     let program = Program::new(program_bytes);
 
-    // Formula (A.2), (C.9) v0.8.0: exactly |c| bitmask bits, packed into octets with zero padding
+    // Formula (A.2), (C.10) v0.8.1: exactly |c| bitmask bits, packed into octets with zero padding
     let padding_bits = bitmask_bytes.last().map_or(0, |&last| last >> (prog_len % 8));
     if bitmask_bytes.len() != (prog_len as usize).div_ceil(8) || (prog_len % 8 != 0 && padding_bits != 0) {
         return Err(DecodeError::InvalidProgram);
@@ -55,6 +55,16 @@ pub fn deblob(bin: &[u8]) -> Result<Deblob, DecodeError> {
         bitmask,
         jump_table,
     })
+}
+
+// Formula (C.6) v0.8.1: E picks l from x, so a longer form than needed encodes nothing
+pub(crate) fn decode_natural(bin: &[u8]) -> Result<(u64, &[u8]), DecodeError> {
+    let (x, rest) = decode_next_integer(bin)?;
+    let l = bin.len() - rest.len() - 1;
+    if l > 0 && x < 1 << (7 * l) {
+        return Err(DecodeError::InvalidIntegerEncoding);
+    }
+    Ok((x, rest))
 }
 
 fn decode_next_integer(bin: &[u8]) -> Result<(u64, &[u8]), DecodeError> {

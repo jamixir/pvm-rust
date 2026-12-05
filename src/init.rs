@@ -1,3 +1,4 @@
+use crate::encoding::decode_natural;
 use crate::{Memory, Permission, Registers};
 
 pub enum InitializeProgramError {
@@ -14,7 +15,7 @@ pub struct ProgramSegments<'a> {
     pub code: &'a [u8],
 }
 
-// Formula (A.41) v0.8.0: Y, args up to Z_I bytes
+// Formula (A.41) v0.8.1: Y, args up to Z_I bytes
 pub fn initialize_program(
     linked_program: &[u8],
     args: &[u8],
@@ -29,7 +30,10 @@ pub fn initialize_program(
     Some((code, registers, memory))
 }
 
-pub fn parse_program_segments<'a>(program: &'a [u8]) -> Result<ProgramSegments<'a>, InitializeProgramError> {
+// Formula (A.42) v0.8.1
+// E(↕m) ⌢ E3(|o|) ⌢ E3(|w|) ⌢ E2(z) ⌢ E3(s) ⌢ o ⌢ w ⌢ E4(|p|) ⌢ p = j
+pub fn parse_program_segments<'a>(blob: &'a [u8]) -> Result<ProgramSegments<'a>, InitializeProgramError> {
+    let program = skip_metadata(blob)?;
     if program.len() < 15 {
         return Err(InitializeProgramError::InsufficientBytes);
     }
@@ -59,7 +63,7 @@ pub fn parse_program_segments<'a>(program: &'a [u8]) -> Result<ProgramSegments<'
 
     offset += 4;
 
-    // Formula (A.41) v0.8.0: no bytes after the code
+    // Formula (A.42) v0.8.1: no bytes after the code
     if program.len() != c_size + offset {
         return Err(InitializeProgramError::InvalidProgram);
     }
@@ -72,6 +76,15 @@ pub fn parse_program_segments<'a>(program: &'a [u8]) -> Result<ProgramSegments<'
         s,
         code: c,
     })
+}
+
+// The metadata m is opaque and Y does not return it
+fn skip_metadata(blob: &[u8]) -> Result<&[u8], InitializeProgramError> {
+    let (m_len, rest) = decode_natural(blob).map_err(|_| InitializeProgramError::InvalidProgram)?;
+    usize::try_from(m_len)
+        .ok()
+        .and_then(|m_len| rest.get(m_len..))
+        .ok_or(InitializeProgramError::InsufficientBytes)
 }
 
 /// Construct memory layout from program segments and args

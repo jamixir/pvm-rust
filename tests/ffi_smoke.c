@@ -54,9 +54,13 @@ int main(void) {
     CHECK(pvm_run(NULL, &reason, &arg) == PVM_ERR_BAD_ARG);
     pvm_free(vm);
 
-    /* Y: E3(|o|)=0 E3(|w|)=0 E2(z)=0 E3(s)=0 E4(|c|)=7, then the blob above; args "ab" */
-    const uint8_t standard[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 1, 3, 10, 0, 0, 0x05};
+    /* Y: metadata E(|m|)=2 m, E3(|o|)=0 E3(|w|)=0 E2(z)=0 E3(s)=0 E4(|c|)=7, then the blob above;
+       args "ab" */
+    const uint8_t standard[] = {2, 0xAA, 0xBB, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0,
+                                0, 1, 3, 10, 0, 0, 0x05};
+    const uint8_t long_metadata[] = {5, 0, 0};
     const uint8_t args[] = {'a', 'b'};
+    CHECK(pvm_new_standard(long_metadata, sizeof long_metadata, NULL, 0, 0, 1000, &bad) == PVM_INVALID_PROGRAM);
     CHECK(pvm_new_standard(standard, sizeof standard, args, sizeof args, 0, 1000, &vm) == PVM_OK);
     pvm_registers_get(vm, back);
     CHECK(back[7] == 0xFEFF0000ull && back[8] == 2);

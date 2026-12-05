@@ -1,4 +1,4 @@
-/* C interface to a PVM (Graypaper v0.8.0, appendix A).
+/* C interface to a PVM (Graypaper v0.8.1, appendix A).
  *
  * A pvm_t is one machine. It may move between threads, but calls on it must not overlap.
  * Free it as soon as you are done: it may hold a lot of address space.
@@ -42,7 +42,9 @@ typedef int32_t pvm_status;
 pvm_status pvm_new(const uint8_t *blob, uint64_t len, uint64_t pc, pvm_t **out);
 
 /* Y (A.41): lays out a standard program and its args, ready to run.
-   Invalid if the blob has extra bytes or args are over 2^24 bytes. */
+   The blob is a whole JAM blob (A.42), starting with metadata E(|m|) m, which is skipped.
+   Invalid if that length is not a canonical natural or runs past the end, the blob has
+   extra bytes, or args are over 2^24 bytes. */
 pvm_status pvm_new_standard(const uint8_t *blob, uint64_t len, const uint8_t *args, uint64_t args_len,
                             uint64_t pc, uint64_t gas, pvm_t **out);
 
