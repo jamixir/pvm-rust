@@ -16,10 +16,10 @@ const ALU_STORE: Units = Units { store: 1, ..ALU };
 const ALU_MUL: Units = Units { mul: 1, ..ALU };
 const ALU_DIV: Units = Units { div: 1, ..ALU };
 
-// Formula (A.64) v0.8.0
+// Formula (A.64) v0.8.1
 const MEMORY_CYCLES: u8 = 25;
 
-// Formula (A.51) v0.8.0
+// Formula (A.51) v0.8.1
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Units {
     pub alu: u8,
@@ -29,7 +29,7 @@ pub struct Units {
     pub div: u8,
 }
 
-// Formula (A.58) v0.8.0
+// Formula (A.58) v0.8.1
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct InstructionCost {
     pub cycles: u32,       // č
@@ -49,9 +49,9 @@ enum Cycles {
 #[derive(Clone, Copy)]
 enum Slots {
     Always(u8),
-    // Formula (A.62) v0.8.0
+    // Formula (A.62) v0.8.1
     IfDstIsSrc(u8, u8),
-    // Formula (A.63) v0.8.0
+    // Formula (A.63) v0.8.1
     IfDstIsFirstSrc(u8, u8),
 }
 
@@ -65,13 +65,13 @@ struct OpcodeCost {
 }
 
 impl Units {
-    // Formula (A.53) v0.8.0
+    // Formula (A.53) v0.8.1
     pub fn fits_in(self, free: Units) -> bool {
         self.alu <= free.alu && self.load <= free.load && self.store <= free.store && self.mul <= free.mul && self.div <= free.div
     }
 }
 
-// Formula (A.52) v0.8.0
+// Formula (A.52) v0.8.1
 impl Add for Units {
     type Output = Units;
     fn add(self, other: Units) -> Units {
@@ -85,7 +85,7 @@ impl Add for Units {
     }
 }
 
-// Formula (A.52) v0.8.0
+// Formula (A.52) v0.8.1
 impl Sub for Units {
     type Output = Units;
     fn sub(self, other: Units) -> Units {
@@ -99,7 +99,7 @@ impl Sub for Units {
     }
 }
 
-// Section A.10 v0.8.0
+// Section A.10 v0.8.1
 fn opcode_cost(opcode: u8) -> Option<OpcodeCost> {
     use Cycles::*;
     use Slots::*;
@@ -171,7 +171,7 @@ pub fn has_cost(opcode: u8) -> bool {
     opcode_cost(opcode).is_some()
 }
 
-// Formula (A.4) v0.8.0
+// Formula (A.4) v0.8.1
 fn byte(program: &Program, i: usize) -> u8 {
     program.as_slice().get(i).copied().unwrap_or(0)
 }
@@ -184,18 +184,18 @@ fn operand_regs(program: &Program, pc: usize) -> [u8; 3] {
     match get_category(byte(program, pc)) {
         // Formula (A.35) v0.8.1
         InstructionCategory::ThreeRegisters => [lo, hi, b2],
-        // Formula (A.31) v0.8.0
+        // Formula (A.31) v0.8.1
         InstructionCategory::TwoRegisters => [hi, 0, lo],
-        // Formulas (A.32)-(A.34) v0.8.0
+        // Formulas (A.32)-(A.34) v0.8.1
         InstructionCategory::TwoRegistersOneImmediate
         | InstructionCategory::TwoRegistersOneOffset
         | InstructionCategory::TwoRegistersTwoImmediates => [lo, hi, 0],
-        // Formulas (A.25)-(A.30) v0.8.0
+        // Formulas (A.25)-(A.30) v0.8.1
         _ => [lo, 0, 0],
     }
 }
 
-// Formula (A.50) v0.8.0
+// Formula (A.50) v0.8.1
 fn regs(roles: u8, [r_a, r_b, r_d]: [u8; 3]) -> u16 {
     let mut set = 0;
     if roles & A != 0 {
@@ -210,13 +210,13 @@ fn regs(roles: u8, [r_a, r_b, r_d]: [u8; 3]) -> u16 {
     set
 }
 
-// Formula (A.30) v0.8.0
-// Formula (A.33) v0.8.0
+// Formula (A.30) v0.8.1
+// Formula (A.33) v0.8.1
 fn branch_target(program: &Program, pc: usize, at: usize, len: usize) -> i64 {
     pc as i64 + unsigned_to_signed(decode_bytes(program, at, len), len)
 }
 
-// Formula (A.65) v0.8.0
+// Formula (A.65) v0.8.1
 fn branch_cycles(program: &Program, pc: usize, skip: usize, target: i64) -> u32 {
     let next_op = byte(program, pc + 1 + skip);
     // ζ is undefined below 0, read as trap
@@ -232,7 +232,7 @@ fn is_trap_or_unlikely(opcode: u8) -> bool {
     opcode == TRAP || opcode == UNLIKELY
 }
 
-// Formula (A.58) v0.8.0
+// Formula (A.58) v0.8.1
 pub fn instruction_cost(program: &Program, bitmask: &BitMask, pc: usize) -> InstructionCost {
     let cost = opcode_cost(byte(program, pc)).expect("validated program has only known opcodes");
     let operands = operand_regs(program, pc);
@@ -241,14 +241,14 @@ pub fn instruction_cost(program: &Program, bitmask: &BitMask, pc: usize) -> Inst
 
     let cycles = match cost.cycles {
         Cycles::Fixed(c) => u32::from(c),
-        // Formula (A.30) v0.8.0
+        // Formula (A.30) v0.8.1
         Cycles::BranchImm => {
             let skip = bitmask.skip(pc);
             let l_x = usize::from(byte(program, pc + 1) >> 4 & 7).min(4);
             let l_y = skip.saturating_sub(l_x + 1).min(4);
             branch_cycles(program, pc, skip, branch_target(program, pc, pc + 2 + l_x, l_y))
         }
-        // Formula (A.33) v0.8.0
+        // Formula (A.33) v0.8.1
         Cycles::BranchReg => {
             let skip = bitmask.skip(pc);
             let l_x = skip.saturating_sub(1).min(4);
